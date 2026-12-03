@@ -1,0 +1,687 @@
+﻿/**
+ * PS5 FTP integration. The PS5 runs a small FTP server (port 2121) that accepts
+ * anonymous logins by default. Transfers are sequential for reliability, write
+ * to temporary names, and upload `info.json` last so a half-finished song is
+ * never picked up by Leonida Player.
+ */
+
+import { EventEmitter } from 'node:events'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
+import { Readable, Writable } from 'node:stream'
+import { app } from 'electron'
+import { Client } from 'basic-ftp'
+import type {
+  FtpCredentials,
+  FtpSettings,
+  FtpTestResult,
+  RemoteSong,
+  RemoteSnapshot,
+  TransferState,
+  TransferSummary
+} from '../shared/types'
+import {
+  DEFAULT_FTP_PORT,
+  MAX_MP3_BYTES,
+  isSafeName,
+  joinRemote,
+  parseArtistTitle,
+  parseInfoJson
+} from '../shared/limits'
+import type { LibraryService } from './library'
+import { log } from './logger'
+import type { SettingsService } from './settings'
+
+function normaliseRoot(root: string): string {
+  return `/${root.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}`
+}
+
+function bufferWriter(chunks: Buffer[]): Writable {
+  return new Writable({
+    write(chunk, _encoding, callback) {
+      chunks.push(Buffer.from(chunk))
+      callback()
+    }
+  })
+}
+
+async function ensureRemoteRoot(client: Client, root: string): Promise<void> {
+  const clean = normaliseRoot(root)
+  const segments = clean.split('/').filter(Boolean)
+  let current = ''
+  for (const segment of segments) {
+    if (!isSafeName(segment)) throw new Error('Invalid remote root folder')
+    current += `/${segment}`
+    try {
+      await client.send(`MKD ${current}`)
+    } catch {
+      // The folder may already exist (550); that is fine.
+    }
+  }
+  await client.list(clean)
+}
+
+async function readRemoteText(
+  client: Client,
+  remotePath: string,
+  limitBytes = 256 * 1024
+): Promise<string | null> {
+  try {
+    const chunks: Buffer[] = []
+    let total = 0
+    const writer = new Writable({
+      write(chunk, _encoding, callback) {
+        const buffer = Buffer.from(chunk)
+        total += buffer.byteLength
+        if (total > limitBytes) {
+          callback(new Error('Remote file is too large'))
+          return
+        }
+        chunks.push(buffer)
+        callback()
+      }
+    })
+    await client.downloadTo(writer, remotePath)
+    return Buffer.concat(chunks).toString('utf8')
+  } catch {
+    return null
+  }
+}
+
+async function replaceRemote(client: Client, tmp: string, final: string): Promise<void> {
+  try {
+    await client.remove(final)
+  } catch {
+    // The target may not exist yet.
+  }
+  await client.rename(tmp, final)
+}
+
+async function readRemoteBuffer(client: Client, remotePath: string): Promise<Buffer | null> {
+  try {
+    const chunks: Buffer[] = []
+    await client.downloadTo(bufferWriter(chunks), remotePath)
+    const buffer = Buffer.concat(chunks)
+    return buffer.byteLength ? buffer : null
+  } catch {
+    return null
+  }
+}
+
+function emptyTransfer(): TransferState {
+  return {
+    active: false,
+    kind: null,
+    current: 0,
+    total: 0,
+    percent: 0,
+    item: null,
+    bytesDone: 0,
+    bytesTotal: 0,
+    speed: 0,
+    message: null,
+    error: null,
+    finishedAt: null
+  }
+}
+
+export class FtpService extends EventEmitter {
+  private canceled = false
+  private client: Client | null = null
+  private transfer: TransferState = emptyTransfer()
+  private lastEmit = 0
+
+  constructor(
+    private readonly settings: SettingsService,
+    private readonly library: LibraryService
+  ) {
+    super()
+  }
+
+  getTransfer(): TransferState {
+    return structuredClone(this.transfer)
+  }
+
+  private config(overrides?: FtpCredentials): FtpSettings {
+    const current = this.settings.get().ftp
+    return {
+      host: (overrides?.host ?? current.host).trim(),
+      port: Number(overrides?.port ?? current.port) || DEFAULT_FTP_PORT,
+      user: overrides?.user ?? current.user,
+      password: overrides?.password ?? current.password,
+      secure: overrides?.secure ?? current.secure,
+      remoteRoot: normaliseRoot(overrides?.remoteRoot ?? current.remoteRoot),
+      timeoutMs: current.timeoutMs
+    }
+  }
+
+  private async connect(config: FtpSettings): Promise<Client> {
+    if (!config.host) throw new Error('Enter your PS5 IP address first')
+    const client = new Client(Math.max(5000, config.timeoutMs))
+    client.ftp.verbose = false
+    try {
+      await client.access({
+        host: config.host,
+        port: config.port,
+        user: config.user || 'anonymous',
+        password: config.password || 'anonymous@',
+        secure: config.secure
+      })
+      await ensureRemoteRoot(client, config.remoteRoot)
+    } catch (error) {
+      try {
+        client.close()
+      } catch {
+        // ignore
+      }
+      if (this.client === client) this.client = null
+      throw error
+    }
+    this.client = client
+    return client
+  }
+
+  async test(overrides?: FtpCredentials): Promise<FtpTestResult> {
+    const config = this.config(overrides)
+    let client: Client | null = null
+    this.setTransfer({ active: true, kind: 'test', message: 'Connecting...', error: null })
+    try {
+      client = await this.connect(config)
+      const list = await client.list(config.remoteRoot)
+      const folders = list.filter((entry) => entry.isDirectory).length
+      const files = list.filter((entry) => entry.isFile).length
+      this.setTransfer({
+        active: false,
+        kind: 'test',
+        message: `Connected to ${config.host}:${config.port}`,
+        percent: 100,
+        finishedAt: Date.now()
+      })
+      return {
+        ok: true,
+        message: `Connected. Found ${folders} folder(s) and ${files} file(s) in ${config.remoteRoot}.`
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.setTransfer({
+        active: false,
+        kind: 'test',
+        error: message,
+        message: 'Connection failed',
+        finishedAt: Date.now()
+      })
+      log.warn(`FTP test failed: ${message}`)
+      return { ok: false, message }
+    } finally {
+      client?.close()
+    }
+  }
+
+  async list(overrides?: FtpCredentials): Promise<RemoteSnapshot> {
+    const config = this.config(overrides)
+    let client: Client | null = null
+    try {
+      client = await this.connect(config)
+      const songs: RemoteSong[] = []
+      const rootEntries = await client.list(config.remoteRoot)
+      for (const entry of rootEntries) {
+        if (entry.name === '.' || entry.name === '..') continue
+        const full = joinRemote(config.remoteRoot, entry.name)
+        if (!full) continue
+        if (entry.isDirectory) {
+          let children: Awaited<ReturnType<Client['list']>> = []
+          try {
+            children = await client.list(full)
+          } catch {
+            continue
+          }
+          const byLower = new Map(children.map((child) => [child.name.toLowerCase(), child]))
+          const audio = byLower.get('song.mp3') ?? null
+          const cover = byLower.get('cover.jpg') ?? byLower.get('cover.jpeg') ?? byLower.get('cover.png') ?? null
+          const info = byLower.get('info.json') ?? null
+          let meta: { title: string; artist: string } | null = null
+          if (info) {
+            const raw = await readRemoteText(client, `${full}/${info.name}`)
+            if (raw) meta = parseInfoJson(raw)
+          }
+          const parsed = parseArtistTitle(entry.name)
+          const issues: string[] = []
+          if (!audio) issues.push('No song.mp3')
+          if (audio && audio.size > MAX_MP3_BYTES) issues.push('Larger than 64 MB')
+          if (!isSafeName(entry.name)) issues.push('Invalid folder name')
+          songs.push({
+            id: entry.name,
+            name: entry.name,
+            title: meta?.title || parsed.title,
+            artist: meta?.artist || parsed.artist,
+            kind: 'folder',
+            hasAudio: Boolean(audio),
+            hasCover: Boolean(cover),
+            hasInfoJson: Boolean(info),
+            sizeBytes: audio?.size ?? 0,
+            issues
+          })
+        } else if (entry.isFile && entry.name.toLowerCase().endsWith('.mp3')) {
+          const parsed = parseArtistTitle(entry.name)
+          const issues: string[] = []
+          if (entry.size > MAX_MP3_BYTES) issues.push('Larger than 64 MB')
+          if (!isSafeName(entry.name)) issues.push('Invalid file name')
+          songs.push({
+            id: entry.name,
+            name: entry.name,
+            title: parsed.title,
+            artist: parsed.artist,
+            kind: 'loose',
+            hasAudio: true,
+            hasCover: false,
+            hasInfoJson: false,
+            sizeBytes: entry.size,
+            issues
+          })
+        }
+      }
+      songs.sort((a, b) => a.title.localeCompare(b.title))
+      return { root: config.remoteRoot, songs, error: null, lastScanAt: Date.now() }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      log.warn(`FTP list failed: ${message}`)
+      return { root: config.remoteRoot, songs: [], error: message, lastScanAt: Date.now() }
+    } finally {
+      client?.close()
+    }
+  }
+
+  cancel(): void {
+    this.canceled = true
+    try {
+      this.client?.close()
+    } catch {
+      // ignore
+    }
+    // Mark the transfer finished right away so the UI never appears stuck
+    // waiting for an in-flight FTP command to time out. The running operation
+    // still stops at its next cancellation check.
+    this.setTransfer({
+      active: false,
+      percent: this.transfer.percent,
+      error: 'Transfer cancelled',
+      message: 'Cancelled',
+      speed: 0,
+      finishedAt: Date.now()
+    })
+  }
+
+  async upload(songIds: string[], overwrite = true): Promise<TransferSummary> {
+    const config = this.config()
+    const snapshot = this.library.snapshot()
+    const selected = snapshot.songs.filter((song) =>
+      songIds.length ? songIds.includes(song.id) : song.status !== 'invalid'
+    )
+    if (!selected.length) {
+      return { ok: false, completed: 0, failed: 0, message: 'No uploadable songs selected' }
+    }
+    this.canceled = false
+    this.begin('upload', selected.length)
+    let client: Client | null = null
+    let completed = 0
+    let failed = 0
+    let lastError = ''
+    try {
+      client = await this.connect(config)
+      const remote = await this.remoteSummary(client, config.remoteRoot)
+      let remoteCount = remote.count
+      const existing = remote.ids
+      for (const song of selected) {
+        if (this.canceled) throw new Error('Transfer cancelled')
+        const dir = this.library.songDir(song.id)
+        if (!dir) {
+          failed += 1
+          continue
+        }
+        if (!existing.has(song.id) && remoteCount >= 256) {
+          lastError = 'The PS5 already has 256 songs'
+          break
+        }
+        const remoteFolder = joinRemote(config.remoteRoot, song.folderName)
+        if (!remoteFolder) {
+          failed += 1
+          continue
+        }
+        this.updateTransfer({ item: song.title, message: 'Uploading' })
+        try {
+          await this.uploadSong(client, dir, remoteFolder, song.title, song.artist, overwrite)
+          completed += 1
+          existing.add(song.id)
+          if (remoteCount < 256) remoteCount += 1
+        } catch (error) {
+          failed += 1
+          lastError = error instanceof Error ? error.message : String(error)
+          log.error(`Upload failed for ${song.id}`, error)
+          if (this.canceled) throw error
+          // A single bad song should not stop the rest, but reconnect if needed.
+          if (!client.closed) {
+            try {
+              client.close()
+            } catch {
+              // ignore
+            }
+            try {
+              client = await this.connect(config)
+            } catch {
+              break
+            }
+          }
+        }
+        this.updateTransfer({ current: completed + failed })
+      }
+      const message = failed
+        ? `Uploaded ${completed} song(s); ${failed} failed${lastError ? `: ${lastError}` : ''}`
+        : `Uploaded ${completed} song(s) to the PS5`
+      this.finish('upload', message, failed > 0)
+      this.emit('changed')
+      return { ok: failed === 0, completed, failed, message }
+    } catch (error) {
+      const message = this.canceled
+        ? 'Transfer cancelled'
+        : error instanceof Error
+          ? error.message
+          : String(error)
+      this.finish('upload', message, true)
+      log.error('FTP upload failed', error)
+      return { ok: false, completed, failed: failed + (selected.length - completed - failed), message }
+    } finally {
+      client?.close()
+    }
+  }
+
+  private async uploadSong(
+    client: Client,
+    localDir: string,
+    remoteFolder: string,
+    title: string,
+    artist: string,
+    overwrite: boolean
+  ): Promise<void> {
+    try {
+      await client.send(`MKD ${remoteFolder}`)
+    } catch {
+      // exists
+    }
+    const audioSource = join(localDir, 'song.mp3')
+    if (!existsSync(audioSource)) throw new Error('Local song.mp3 is missing')
+    const audioRemote = `${remoteFolder}/song.mp3`
+    if (!overwrite) {
+      const present = await client.size(audioRemote).catch(() => null)
+      if (present !== null) return
+    }
+    await this.uploadFile(client, audioSource, `${audioRemote}.part`, audioRemote)
+
+    const cover = ['cover.jpg', 'cover.jpeg', 'cover.png']
+      .map((name) => join(localDir, name))
+      .find((path) => existsSync(path))
+    if (cover) {
+      await this.uploadFile(client, cover, `${remoteFolder}/cover.jpg.part`, `${remoteFolder}/cover.jpg`)
+    }
+
+    const info = `${JSON.stringify({ title, artist }, null, 2)}\n`
+    await client.uploadFrom(Readable.from([Buffer.from(info, 'utf8')]), `${remoteFolder}/info.json.part`)
+    await replaceRemote(client, `${remoteFolder}/info.json.part`, `${remoteFolder}/info.json`)
+  }
+
+  private async uploadFile(
+    client: Client,
+    local: string,
+    remoteTmp: string,
+    remoteFinal: string
+  ): Promise<void> {
+    await client.uploadFrom(local, remoteTmp)
+    await replaceRemote(client, remoteTmp, remoteFinal)
+  }
+
+  async download(remoteIds: string[]): Promise<TransferSummary> {
+    const config = this.config()
+    this.canceled = false
+    this.begin('download', Math.max(1, remoteIds.length))
+    let client: Client | null = null
+    let completed = 0
+    let failed = 0
+    let lastError = ''
+    const staging = join(app.getPath('userData'), 'ftp-staging', randomBytes(4).toString('hex'))
+    try {
+      client = await this.connect(config)
+      const list = await client.list(config.remoteRoot)
+      const ids = remoteIds.length
+        ? remoteIds
+        : list
+            .filter((entry) => entry.isDirectory || (entry.isFile && entry.name.toLowerCase().endsWith('.mp3')))
+            .map((entry) => entry.name)
+      this.updateTransfer({ total: ids.length })
+      mkdirSync(staging, { recursive: true })
+      for (const id of ids) {
+        if (this.canceled) throw new Error('Transfer cancelled')
+        if (!isSafeName(id)) {
+          failed += 1
+          continue
+        }
+        const remotePath = joinRemote(config.remoteRoot, id)
+        if (!remotePath) {
+          failed += 1
+          continue
+        }
+        this.updateTransfer({ item: id, message: 'Downloading' })
+        const itemDir = join(staging, randomBytes(4).toString('hex'))
+        mkdirSync(itemDir, { recursive: true })
+        try {
+          const info = await client.list(remotePath).catch(() => null)
+          if (info) {
+            const byLower = new Map(info.map((entry) => [entry.name.toLowerCase(), entry]))
+            const audio = byLower.get('song.mp3')
+            if (!audio) throw new Error('No song.mp3 in this folder')
+            const localAudio = join(itemDir, 'song.mp3')
+            await this.downloadTo(client, `${remotePath}/song.mp3`, localAudio)
+            const coverName = ['cover.jpg', 'cover.jpeg', 'cover.png'].find((name) => byLower.has(name))
+            let coverBuffer: Buffer | undefined
+            if (coverName) {
+              coverBuffer =
+                (await readRemoteBuffer(client, `${remotePath}/${coverName}`)) ?? undefined
+            }
+            const infoName = byLower.get('info.json')
+            let meta: { title: string; artist: string } | null = null
+            if (infoName) {
+              const raw = await readRemoteText(client, `${remotePath}/${infoName.name}`)
+              if (raw) meta = parseInfoJson(raw)
+            }
+            const parsed = parseArtistTitle(id)
+            await this.library.importPaths([localAudio], {
+              title: meta?.title ?? parsed.title,
+              artist: meta?.artist ?? parsed.artist,
+              coverBuffer
+            })
+          } else {
+            const localAudio = join(itemDir, `${id.replace(/[^\w.-]+/g, '_') || 'song'}.mp3`)
+            await this.downloadTo(client, remotePath, localAudio)
+            const parsed = parseArtistTitle(id)
+            await this.library.importPaths([localAudio], {
+              title: parsed.title,
+              artist: parsed.artist
+            })
+          }
+          completed += 1
+        } catch (error) {
+          failed += 1
+          lastError = error instanceof Error ? error.message : String(error)
+          log.error(`FTP download failed for ${id}`, error)
+          if (!client.closed) {
+            try {
+              client.close()
+            } catch {
+              // ignore
+            }
+            try {
+              client = await this.connect(config)
+            } catch {
+              break
+            }
+          }
+        } finally {
+          try {
+            rmSync(itemDir, { recursive: true, force: true })
+          } catch {
+            // ignore
+          }
+        }
+        this.updateTransfer({ current: completed + failed })
+      }
+      const message = failed
+        ? `Imported ${completed} song(s); ${failed} failed${lastError ? `: ${lastError}` : ''}`
+        : `Imported ${completed} song(s) from the PS5`
+      this.finish('download', message, failed > 0)
+      return { ok: failed === 0, completed, failed, message }
+    } catch (error) {
+      const message = this.canceled
+        ? 'Transfer cancelled'
+        : error instanceof Error
+          ? error.message
+          : String(error)
+      this.finish('download', message, true)
+      log.error('FTP download failed', error)
+      return { ok: false, completed, failed: Math.max(failed, 1), message }
+    } finally {
+      client?.close()
+      try {
+        await rm(staging, { recursive: true, force: true })
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  private async downloadTo(client: Client, remotePath: string, localPath: string): Promise<void> {
+    await client.downloadTo(localPath, remotePath)
+  }
+
+  async remove(remoteIds: string[]): Promise<TransferSummary> {
+    const config = this.config()
+    if (!remoteIds.length) {
+      return { ok: false, completed: 0, failed: 0, message: 'No remote songs selected' }
+    }
+    this.canceled = false
+    this.begin('delete', remoteIds.length)
+    let client: Client | null = null
+    let completed = 0
+    let failed = 0
+    let lastError = ''
+    try {
+      client = await this.connect(config)
+      for (const id of remoteIds) {
+        if (this.canceled) throw new Error('Transfer cancelled')
+        const target = joinRemote(config.remoteRoot, id)
+        if (!target) {
+          failed += 1
+          continue
+        }
+        this.updateTransfer({ item: id, message: 'Deleting' })
+        try {
+          const info = await client.list(target).catch(() => null)
+          if (info) {
+            await client.removeDir(target)
+          } else {
+            await client.remove(target)
+          }
+          completed += 1
+        } catch (error) {
+          failed += 1
+          lastError = error instanceof Error ? error.message : String(error)
+        }
+        this.updateTransfer({ current: completed + failed })
+      }
+      const message = failed
+        ? `Removed ${completed} song(s); ${failed} failed${lastError ? `: ${lastError}` : ''}`
+        : `Removed ${completed} song(s) from the PS5`
+      this.finish('delete', message, failed > 0)
+      return { ok: failed === 0, completed, failed, message }
+    } catch (error) {
+      const message = this.canceled
+        ? 'Transfer cancelled'
+        : error instanceof Error
+          ? error.message
+          : String(error)
+      this.finish('delete', message, true)
+      return { ok: false, completed, failed: Math.max(failed, 1), message }
+    } finally {
+      client?.close()
+    }
+  }
+
+  private async remoteSummary(
+    client: Client,
+    root: string
+  ): Promise<{ count: number; ids: Set<string> }> {
+    const list = await client.list(root)
+    const ids = new Set<string>()
+    let count = 0
+    for (const entry of list) {
+      if (entry.name === '.' || entry.name === '..') continue
+      if (entry.isDirectory || (entry.isFile && entry.name.toLowerCase().endsWith('.mp3'))) {
+        count += 1
+        ids.add(entry.name)
+      }
+    }
+    return { count, ids }
+  }
+
+  private begin(kind: TransferState['kind'], total: number): void {
+    this.transfer = {
+      ...emptyTransfer(),
+      active: true,
+      kind,
+      total,
+      message: kind === 'upload' ? 'Preparing upload...' : kind === 'download' ? 'Preparing download...' : 'Deleting...'
+    }
+    this.emitTransfer(true)
+  }
+
+  private updateTransfer(patch: Partial<TransferState>): void {
+    this.transfer = { ...this.transfer, ...patch }
+    if (patch.bytesDone !== undefined || patch.bytesTotal !== undefined) {
+      const total = this.transfer.bytesTotal
+      if (total > 0) this.transfer.percent = Math.min(99, Math.round((this.transfer.bytesDone / total) * 100))
+    } else if (this.transfer.total > 0) {
+      this.transfer.percent = Math.min(
+        99,
+        Math.round((this.transfer.current / this.transfer.total) * 100)
+      )
+    }
+    this.emitTransfer(false)
+  }
+
+  private finish(kind: TransferState['kind'], message: string, error: boolean): void {
+    this.transfer = {
+      ...this.transfer,
+      active: false,
+      kind,
+      percent: error ? this.transfer.percent : 100,
+      message,
+      error: error ? message : null,
+      speed: 0,
+      finishedAt: Date.now()
+    }
+    this.client = null
+    this.emitTransfer(true)
+  }
+
+  private setTransfer(patch: Partial<TransferState>): void {
+    this.transfer = { ...this.transfer, ...patch }
+    this.emitTransfer(true)
+  }
+
+  private emitTransfer(force: boolean): void {
+    const now = Date.now()
+    if (!force && now - this.lastEmit < 250) return
+    this.lastEmit = now
+    this.emit('transfer', this.getTransfer())
+  }
+
+}

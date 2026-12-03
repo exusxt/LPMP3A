@@ -1,0 +1,37 @@
+appId: com.exusxt.lpmp3a
+productName: LPMP3A
+copyright: Copyright © 2026 exusxt
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**
+  - package.json
+  - resources/**
+asarUnpack:
+  - resources/**
+  - '**/node_modules/sharp/**'
+  - '**/node_modules/@img/**'
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+  executableName: LPMP3A
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: LPMP3A-Setup-${version}.${ext}
+  shortcutName: LPMP3A
+portable:
+  artifactName: LPMP3A-${version}-${arch}.${ext}
+npmRebuild: false
+publish:
+  provider: github
+  owner: exusxt
+  repo: LPMP3A
+  releaseType: release
