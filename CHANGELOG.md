@@ -5,6 +5,14 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.11] - 2026-12-04
+
+### Fixed
+
+- List files inside PS5 song folders from their working directory
+
+[Compare v0.4.10...v0.4.11](https://github.com/exusxt/LPMP3A/compare/v0.4.10...v0.4.11)
+
 ## [v0.4.10] - 2026-12-04
 
 ### Fixed

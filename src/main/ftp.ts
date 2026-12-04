@@ -34,7 +34,7 @@ import {
   uploadSizeError
 } from '../shared/limits'
 import type { LibraryService } from './library'
-import { listAtRoot } from './ftp-path'
+import { listAtPath } from './ftp-path'
 import { titleArtistKey } from '../shared/compare'
 import { log } from './logger'
 import type { SettingsService } from './settings'
@@ -274,7 +274,7 @@ export class FtpService extends EventEmitter {
     this.setTransfer({ active: true, kind: 'test', message: 'Connecting...', error: null })
     try {
       client = await this.connectWithRetry(config)
-      const list = await listAtRoot(client, config.remoteRoot)
+      const list = await listAtPath(client, config.remoteRoot)
       const folders = list.filter((entry) => entry.isDirectory).length
       const files = list.filter((entry) => entry.isFile).length
       this.setTransfer({
@@ -310,7 +310,7 @@ export class FtpService extends EventEmitter {
     try {
       client = await this.connectWithRetry(config)
       const songs: RemoteSong[] = []
-      const rootEntries = await listAtRoot(client, config.remoteRoot)
+      const rootEntries = await listAtPath(client, config.remoteRoot)
       for (const entry of rootEntries) {
         if (entry.name === '.' || entry.name === '..') continue
         const full = joinRemote(config.remoteRoot, entry.name)
@@ -318,7 +318,7 @@ export class FtpService extends EventEmitter {
         if (entry.isDirectory) {
           let children: Awaited<ReturnType<Client['list']>> = []
           try {
-            children = await client.list(full)
+            children = await listAtPath(client, full)
           } catch {
             continue
           }
@@ -613,7 +613,7 @@ export class FtpService extends EventEmitter {
     const staging = join(app.getPath('userData'), 'ftp-staging', randomBytes(4).toString('hex'))
     try {
       client = await this.connectWithRetry(config)
-      const list = await listAtRoot(client, config.remoteRoot)
+      const list = await listAtPath(client, config.remoteRoot)
       const ids = remoteIds.length
         ? remoteIds
         : list
@@ -781,7 +781,7 @@ export class FtpService extends EventEmitter {
     client: Client,
     root: string
   ): Promise<{ count: number; ids: Set<string>; keys: Set<string> }> {
-    const list = await listAtRoot(client, root)
+    const list = await listAtPath(client, root)
     const ids = new Set<string>()
     const keys = new Set<string>()
     let count = 0
