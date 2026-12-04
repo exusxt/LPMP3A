@@ -182,6 +182,35 @@ export function joinRemote(root: string, ...parts: string[]): string | null {
   return `${prefix}/${segments.join('/')}`
 }
 
+/** Converts low-level Node/FTP errors into a plain PS5 connection message. */
+export function describeFtpError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '')
+  const code =
+    error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: unknown }).code ?? '')
+      : ''
+  const text = `${code} ${raw}`.toLowerCase()
+  if (text.includes('econnrefused') || text.includes('connection refused')) {
+    return 'The PS5 refused the connection. Make sure the PS5 is on and its FTP server is running.'
+  }
+  if (text.includes('etimedout') || text.includes('timeout') || text.includes('timed out')) {
+    return 'The PS5 did not respond. Check that it is on and that the IP address and port are correct.'
+  }
+  if (text.includes('enetunreach') || text.includes('ehostunreach')) {
+    return 'The PS5 is offline or not reachable from this network.'
+  }
+  if (text.includes('enotfound') || text.includes('getaddrinfo')) {
+    return 'The PS5 IP address could not be resolved. Check the address and try again.'
+  }
+  if (text.includes('530') || text.includes('login') || text.includes('authentication')) {
+    return 'The PS5 FTP login was rejected. Check the username and password.'
+  }
+  if (text.includes('550') || text.includes('permission denied')) {
+    return 'The PS5 FTP server denied access. Check folder permissions on the PS5.'
+  }
+  return raw || 'The PS5 connection failed.'
+}
+
 /** Byte comparison used when checking remote and local versions. */
 export function sizesDiffer(a: number, b: number): boolean {
   return Math.abs(a - b) > 1024

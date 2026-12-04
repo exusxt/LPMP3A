@@ -20,7 +20,7 @@ import {
   Wifi,
   WifiOff
 } from 'lucide-react'
-import { MAX_SONGS, formatBytes } from '../../../shared/limits'
+import { MAX_SONGS, describeFtpError, formatBytes } from '../../../shared/limits'
 import { compareLibraries } from '../../../shared/compare'
 import type {
   AppSettings,
@@ -103,6 +103,7 @@ export function Ps5Screen({
   const songs = library?.songs ?? []
   const remoteSongs = remote?.songs ?? []
   const connected = Boolean(remote && !remote.error && remote.lastScanAt)
+  const remoteError = remote?.error ?? null
   const localReady = songs.filter((song) => song.status !== 'invalid')
   const freeSlots = Math.max(0, MAX_SONGS - remoteSongs.length)
 
@@ -137,7 +138,7 @@ export function Ps5Screen({
         toast.push('error', 'Could not connect to the PS5', result.message)
       }
     } catch (error) {
-      toast.push('error', 'Connection failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', 'Connection failed', describeFtpError(error))
     } finally {
       setBusy(null)
     }
@@ -150,7 +151,7 @@ export function Ps5Screen({
       const snapshot = await onRefreshRemote(ftp)
       if (snapshot?.error) toast.push('error', 'Could not read the PS5 library', snapshot.error)
     } catch (error) {
-      toast.push('error', 'Refresh failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', 'Refresh failed', describeFtpError(error))
     } finally {
       setBusy(null)
     }
@@ -174,7 +175,7 @@ export function Ps5Screen({
       }
       setLocalSelected(new Set())
     } catch (error) {
-      toast.push('error', 'Upload failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', 'Upload failed', describeFtpError(error))
     } finally {
       setBusy(null)
     }
@@ -191,7 +192,7 @@ export function Ps5Screen({
       setRemoteSelected(new Set())
       await onRefreshRemote(ftp)
     } catch (error) {
-      toast.push('error', 'Download failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', 'Download failed', describeFtpError(error))
     } finally {
       setBusy(null)
     }
@@ -215,7 +216,7 @@ export function Ps5Screen({
       setRemoteSelected(new Set())
       await onRefreshRemote(ftp)
     } catch (error) {
-      toast.push('error', 'Delete failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', 'Delete failed', describeFtpError(error))
     } finally {
       setBusy(null)
     }
@@ -401,7 +402,7 @@ export function Ps5Screen({
               size="sm"
               variant="primary"
               loading={busy === 'upload'}
-              disabled={!localSelected.size}
+              disabled={!connected || !localSelected.size}
               onClick={() => void upload(Array.from(localSelected))}
             >
               <UploadCloud className="h-3.5 w-3.5" /> Upload selected
@@ -424,8 +425,9 @@ export function Ps5Screen({
           <WifiOff className="h-8 w-8 text-lp-muted" />
           <p className="text-sm font-semibold">Not connected to a PS5</p>
           <p className="max-w-md text-xs text-lp-muted">
-            Turn on the FTP server on your PS5 (port 2121), enter its IP above and press “Test & connect”. The
-            app creates <code>/data/leonida/player</code> if it does not exist yet.
+            {remoteError
+              ? remoteError
+              : 'Turn on the FTP server on your PS5 (port 2121), enter its IP above and press “Test & connect”.'}
           </p>
         </Panel>
       ) : tab === 'remote' ? (
@@ -544,7 +546,7 @@ export function Ps5Screen({
                         size="sm"
                         variant="ghost"
                         onClick={() => void upload([entry.songId])}
-                        disabled={transferActive}
+                        disabled={!connected || transferActive}
                       >
                         <UploadCloud className="h-3.5 w-3.5" /> Upload
                       </Button>

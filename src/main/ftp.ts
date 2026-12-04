@@ -25,6 +25,7 @@ import type {
 import {
   DEFAULT_FTP_PORT,
   MAX_MP3_BYTES,
+  describeFtpError,
   isSafeName,
   joinRemote,
   parseArtistTitle,
@@ -286,7 +287,7 @@ export class FtpService extends EventEmitter {
         message: `Connected. Found ${folders} folder(s) and ${files} file(s) in ${config.remoteRoot}.`
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = describeFtpError(error)
       this.setTransfer({
         active: false,
         kind: 'test',
@@ -387,7 +388,7 @@ export class FtpService extends EventEmitter {
       this.saveCached(snapshot)
       return snapshot
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
+      const message = describeFtpError(error)
       log.warn(`FTP list failed: ${message}`)
       const cached = this.getCached()
       return {
@@ -477,7 +478,7 @@ export class FtpService extends EventEmitter {
           if (!wasPresent && remoteCount < 256) remoteCount += 1
         } catch (error) {
           failed += 1
-          lastError = error instanceof Error ? error.message : String(error)
+          lastError = describeFtpError(error)
           log.error(`Upload failed for ${song.id}`, error)
           if (this.canceled) throw error
           // A single bad song should not stop the rest, but reconnect if needed.
@@ -498,9 +499,7 @@ export class FtpService extends EventEmitter {
     } catch (error) {
       const message = this.canceled
         ? 'Transfer cancelled'
-        : error instanceof Error
-          ? error.message
-          : String(error)
+        : describeFtpError(error)
       this.finish('upload', message, true)
       log.error('FTP upload failed', error)
       return { ok: false, completed, failed: failed + (selected.length - completed - failed), message }
@@ -632,7 +631,7 @@ export class FtpService extends EventEmitter {
           }
         } catch (error) {
           failed += 1
-          lastError = error instanceof Error ? error.message : String(error)
+          lastError = describeFtpError(error)
           log.error(`FTP download failed for ${id}`, error)
           const replacement = await this.reconnectAfterFailure(client, config)
           if (!replacement) break
@@ -656,9 +655,7 @@ export class FtpService extends EventEmitter {
     } catch (error) {
       const message = this.canceled
         ? 'Transfer cancelled'
-        : error instanceof Error
-          ? error.message
-          : String(error)
+        : describeFtpError(error)
       this.finish('download', message, true)
       log.error('FTP download failed', error)
       return { ok: false, completed, failed: Math.max(failed, 1), message }
@@ -707,7 +704,7 @@ export class FtpService extends EventEmitter {
           completed += 1
         } catch (error) {
           failed += 1
-          lastError = error instanceof Error ? error.message : String(error)
+          lastError = describeFtpError(error)
           if (this.canceled) throw error
           const replacement = await this.reconnectAfterFailure(client, config)
           if (!replacement) break
@@ -723,9 +720,7 @@ export class FtpService extends EventEmitter {
     } catch (error) {
       const message = this.canceled
         ? 'Transfer cancelled'
-        : error instanceof Error
-          ? error.message
-          : String(error)
+        : describeFtpError(error)
       this.finish('delete', message, true)
       return { ok: false, completed, failed: Math.max(failed, 1), message }
     } finally {

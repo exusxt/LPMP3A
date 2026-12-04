@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_MP3_BYTES,
   chooseBitrateForDuration,
+  describeFtpError,
   formatBytes,
   formatDuration,
   isSafeName,
@@ -12,6 +13,20 @@ import {
   sanitizeRemoteName,
   uniqueName
 } from '../src/shared/limits'
+
+describe('describeFtpError', () => {
+  it('explains a refused or unreachable PS5', () => {
+    expect(describeFtpError(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' })))
+      .toContain('FTP server')
+    expect(describeFtpError(Object.assign(new Error('connect ENETUNREACH'), { code: 'ENETUNREACH' })))
+      .toContain('offline')
+  })
+
+  it('explains an FTP login rejection', () => {
+    expect(describeFtpError(new Error('530 Login incorrect')))
+      .toContain('login')
+  })
+})
 
 describe('sanitizeName', () => {
   it('replaces characters and punctuation with PS5-safe underscores', () => {
