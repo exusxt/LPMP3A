@@ -1,7 +1,7 @@
-export async function listAtRoot<T>(
+export async function listAtPath<T>(
   client: { cd(path: string): Promise<unknown>; list(): Promise<T> },
-  root: string
+  path: string
 ): Promise<T> {
-  await client.cd(root)
+  await client.cd(path)
   return client.list()
 }
