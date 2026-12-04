@@ -51,6 +51,8 @@ npm run release -- x.y.z   # changelog + version bump, commit, tag, push
 
 ## Token-lean tips
 
+- Keep replies short: state what changed, the verification result, and the next
+  action. Do not paste whole files or long logs.
 - Do not read `dist/`, `out/`, `node_modules/`, `package-lock.json`, or bundled
   `out/main/index.js`.
 - Use `git log --oneline`, `git diff --stat`, and targeted `grep`/range reads.
