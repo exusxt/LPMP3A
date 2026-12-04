@@ -80,6 +80,13 @@ export function sanitizeName(raw: string, fallback = 'Untitled'): string {
   return name
 }
 
+/** Makes an already-sanitized name suitable for paths on the PS5. */
+export function sanitizeRemoteName(raw: string, fallback = 'Untitled'): string {
+  return sanitizeName(raw, fallback)
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+}
+
 /** Adds a numeric suffix until the name is not in `used`. */
 export function uniqueName(base: string, used: Set<string>): string {
   const lowerUsed = new Set(Array.from(used, (v) => v.toLowerCase()))

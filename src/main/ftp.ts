@@ -6,7 +6,7 @@
  */
 
 import { EventEmitter } from 'node:events'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -28,7 +28,8 @@ import {
   isSafeName,
   joinRemote,
   parseArtistTitle,
-  parseInfoJson
+  parseInfoJson,
+  sanitizeRemoteName
 } from '../shared/limits'
 import type { LibraryService } from './library'
 import { log } from './logger'
@@ -321,6 +322,18 @@ export class FtpService extends EventEmitter {
           const audio = byLower.get('song.mp3') ?? null
           const cover = byLower.get('cover.jpg') ?? byLower.get('cover.jpeg') ?? byLower.get('cover.png') ?? null
           const info = byLower.get('info.json') ?? null
+          let coverUrl: string | undefined
+          if (cover) {
+            const coverBuffer = await readRemoteBuffer(client, `${full}/${cover.name}`)
+            if (coverBuffer) {
+              const hash = createHash('sha256').update(coverBuffer).digest('hex')
+              const extension = cover.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg'
+              const coverDir = join(app.getPath('userData'), 'remote-covers')
+              mkdirSync(coverDir, { recursive: true })
+              writeFileSync(join(coverDir, `${hash}.${extension}`), coverBuffer)
+              coverUrl = `lp-media://remote-cover/${hash}.${extension}`
+            }
+          }
           let meta: { title: string; artist: string } | null = null
           if (info) {
             const raw = await readRemoteText(client, `${full}/${info.name}`)
@@ -339,6 +352,7 @@ export class FtpService extends EventEmitter {
             kind: 'folder',
             hasAudio: Boolean(audio),
             hasCover: Boolean(cover),
+            coverUrl,
             hasInfoJson: Boolean(info),
             sizeBytes: audio?.size ?? 0,
             issues
@@ -437,7 +451,7 @@ export class FtpService extends EventEmitter {
           lastError = 'The PS5 already has 256 songs'
           break
         }
-        const remoteFolder = joinRemote(config.remoteRoot, song.folderName)
+        const remoteFolder = joinRemote(config.remoteRoot, sanitizeRemoteName(song.folderName))
         if (!remoteFolder) {
           failed += 1
           continue

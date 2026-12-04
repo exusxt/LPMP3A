@@ -9,6 +9,7 @@ import {
   parseArtistTitle,
   parseInfoJson,
   sanitizeName,
+  sanitizeRemoteName,
   uniqueName
 } from '../src/shared/limits'
 
@@ -16,6 +17,13 @@ describe('sanitizeName', () => {
   it('replaces characters the PS5 cannot use', () => {
     expect(sanitizeName('AC/DC: Back <Live>?')).toBe('AC DC Back Live')
     expect(isSafeName(sanitizeName('AC/DC: Back <Live>?'))).toBe(true)
+  })
+
+  describe('sanitizeRemoteName', () => {
+    it('replaces every whitespace run with underscores', () => {
+      expect(sanitizeRemoteName('Vice   Nights')).toBe('Vice_Nights')
+      expect(sanitizeRemoteName('  Summer  Hits  ')).toBe('Summer_Hits')
+    })
   })
 
   it('collapses whitespace and trims trailing dots', () => {

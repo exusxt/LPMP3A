@@ -432,10 +432,26 @@ export function Ps5Screen({
         <Panel className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-lp-border px-4 py-2.5">
             <p className="text-sm font-semibold">Remote library</p>
-            <p className="text-xs text-lp-muted">
-              {remoteSelected.size ? `${remoteSelected.size} selected · ` : ''}
-              {remoteSongs.length} songs
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-xs text-lp-muted">
+                {remoteSelected.size ? `${remoteSelected.size} selected · ` : ''}
+                {remoteSongs.length} songs
+              </p>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setRemoteSelected((current) =>
+                    current.size === remoteSongs.length
+                      ? new Set()
+                      : new Set(remoteSongs.map((song) => song.id))
+                  )
+                }}
+                disabled={transferActive}
+              >
+                {remoteSelected.size === remoteSongs.length ? 'Clear all' : 'Select all'}
+              </Button>
+            </div>
           </div>
           {!remoteSongs.length ? (
             <div className="px-4 py-12 text-center text-sm text-lp-muted">
@@ -607,9 +623,17 @@ function RemoteRow({
         className="h-4 w-4 accent-[var(--lp-accent)]"
         aria-label={`Select ${song.title}`}
       />
-      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-lp-deep text-lp-muted">
-        {song.kind === 'folder' ? <Gamepad2 className="h-4 w-4" /> : <HardDrive className="h-4 w-4" />}
-      </div>
+      {song.coverUrl ? (
+        <img
+          src={song.coverUrl}
+          alt=""
+          className="h-10 w-10 rounded-lg object-cover"
+        />
+      ) : (
+        <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-lp-deep text-lp-muted">
+          {song.kind === 'folder' ? <Gamepad2 className="h-4 w-4" /> : <HardDrive className="h-4 w-4" />}
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <p className="truncate text-sm font-medium">{song.title}</p>

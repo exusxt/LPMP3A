@@ -176,6 +176,7 @@ export interface RemoteSong {
   kind: 'folder' | 'loose'
   hasAudio: boolean
   hasCover: boolean
+  coverUrl?: string
   hasInfoJson: boolean
   sizeBytes: number
   issues: string[]

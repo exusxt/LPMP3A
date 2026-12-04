@@ -4,7 +4,7 @@
  * the entire file, and it never exposes arbitrary filesystem paths.
  */
 
-import { protocol } from 'electron'
+import { app, protocol } from 'electron'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -48,6 +48,23 @@ export function registerMediaProtocol(library: LibraryService): void {
       const url = new URL(request.url)
       const kind = url.hostname
       const id = decodeURIComponent(url.pathname.replace(/^\/+/, ''))
+      if (kind === 'remote-cover') {
+        if (!/^[a-f0-9]{64}\.(jpg|png)$/i.test(id)) {
+          return new Response('Not found', { status: 404 })
+        }
+        const file = join(app.getPath('userData'), 'remote-covers', id)
+        if (!existsSync(file)) return new Response('Not found', { status: 404 })
+        const info = statSync(file)
+        const type = MIME[extname(file).slice(1).toLowerCase()] ?? 'application/octet-stream'
+        const stream = createReadStream(file)
+        return new Response(Readable.toWeb(stream) as unknown as ReadableStream, {
+          status: 200,
+          headers: {
+            'Content-Type': type,
+            'Content-Length': String(info.size)
+          }
+        })
+      }
       const dir = library.songDir(id)
       if (!dir) return new Response('Not found', { status: 404 })
       const file = kind === 'cover' ? resolveCover(dir) : join(dir, 'song.mp3')
