@@ -109,6 +109,37 @@ function issue(code: string, message: string, level: 'warning' | 'error'): SongI
   return { code, message, level }
 }
 
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+/**
+ * Moves a finished temp folder to its final song name. Windows can briefly
+ * lock freshly written files (Defender, the search indexer), so retry
+ * EPERM/EACCES/EBUSY, and recompute the name when another import wins the race.
+ */
+async function renameIntoSongFolder(tmpDir: string, root: string, title: string): Promise<string> {
+  let lastError: unknown
+  for (let attempt = 0; attempt < 10; attempt++) {
+    const finalName = uniqueName(
+      sanitizeName(title),
+      new Set((await readdir(root)).filter((name) => !name.startsWith('.lpmp3a-tmp-')))
+    )
+    try {
+      await rename(tmpDir, join(root, finalName))
+      return finalName
+    } catch (error) {
+      lastError = error
+      const code = (error as NodeJS.ErrnoException).code
+      if (!['EPERM', 'EACCES', 'EBUSY', 'EEXIST', 'ENOTEMPTY'].includes(code ?? '')) throw error
+      await delay(100 * (attempt + 1))
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Could not move the imported song into the library')
+}
+
 export class LibraryService extends EventEmitter {
   private songs = new Map<string, LibrarySong>()
   private cache: CacheFile
@@ -685,12 +716,8 @@ export class LibraryService extends EventEmitter {
         'utf8'
       )
 
-      const finalName = uniqueName(
-        sanitizeName(title),
-        new Set((await readdir(root)).filter((name) => name !== tmpName))
-      )
+      const finalName = await renameIntoSongFolder(tmpDir, root, title)
       const finalDir = join(root, finalName)
-      await rename(tmpDir, finalDir)
 
       const audioStat = statSync(join(finalDir, 'song.mp3'))
       this.cache.entries[finalName] = {
@@ -710,7 +737,11 @@ export class LibraryService extends EventEmitter {
       log.info(`Imported "${title}" by ${artist} into ${finalName}`)
       return { file, ok: true, skipped: false, songId: finalName, title, artist }
     } catch (error) {
-      rmSync(tmpDir, { recursive: true, force: true })
+      try {
+        rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      } catch (cleanupError) {
+        log.warn(`Could not remove the temporary import folder ${tmpDir}: ${String(cleanupError)}`)
+      }
       throw error
     }
   }

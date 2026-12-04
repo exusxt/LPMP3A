@@ -36,6 +36,11 @@ export function ffmpegDir(): string {
   return join(engineRoot(), 'ffmpeg')
 }
 
+/** The directory that actually contains ffmpeg.exe and ffprobe.exe. */
+export function ffmpegBinDir(): string {
+  return join(ffmpegDir(), 'bin')
+}
+
 export function ffmpegPath(): string {
   return join(ffmpegDir(), 'bin', 'ffmpeg.exe')
 }

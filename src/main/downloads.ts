@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { app } from 'electron'
 import { isAudioFile } from '../shared/limits'
 import type { DownloadJob, ProbeResult, PlaylistEntry } from '../shared/types'
-import { ffmpegDir, runCapture, ytdlpPath } from './engine'
+import { ffmpegBinDir, runCapture, ytdlpPath } from './engine'
 import type { EngineService } from './engine'
 import type { LibraryService } from './library'
 import { log } from './logger'
@@ -359,7 +359,7 @@ export class DownloadService extends EventEmitter {
         '--retries',
         '3',
         '--ffmpeg-location',
-        ffmpegDir(),
+        ffmpegBinDir(),
         '-f',
         'bestaudio/best',
         '--extract-audio',
