@@ -69,7 +69,20 @@ Use this skill for versioning, changelog, tags, GitHub Actions releases, or rele
   recover.
 - If a release exists with an empty body, re-running the tag workflow runs
   `gh release edit` and fills it in.
-- If `gh` is unavailable locally, edit the release in the browser:
+- To edit a release through the REST API, use
+  `PATCH /repos/exusxt/LPMP3A/releases/{id}`. The tag endpoint
+  (`/releases/tags/vX.Y.Z`) is GET-only and answers PATCH with 404; read the
+  numeric `id` from the GET first.
+- Local GitHub auth: `gh` is not installed, but a token is stored in Git
+  Credential Manager. Fetch it without a prompt, and never print it:
+
+  ```powershell
+  $env:GCM_INTERACTIVE='never'; $env:GIT_TERMINAL_PROMPT='0'
+  $cred = "protocol=https`nhost=github.com`nusername=exusxt`n`n" | git credential fill
+  ```
+
+  The `username=exusxt` line is required; without it the helper returns nothing.
+- If the API route is unavailable, edit the release in the browser:
   Releases → select the tag → Edit release → paste the `CHANGELOG.md` section.
 - Use `actions/setup-node@v7` and `actions/upload-artifact@v7`; Node 26 LTS is
   the current CI runtime.
@@ -81,6 +94,8 @@ Use this skill for versioning, changelog, tags, GitHub Actions releases, or rele
 - Use `git log --oneline`, `git diff --stat`, and targeted `grep`/range reads;
   avoid loading large bundles or `package-lock.json`.
 - Batch independent checks in one shell/`execute` call.
+- Verify releases with `https://api.github.com/repos/exusxt/LPMP3A/releases/tags/vX.Y.Z`;
+  check `body` and asset names instead of loading the HTML release page.
 - Prefer the repo scripts (`changelog`, `release --dry-run`, `dist:win`) over
   ad-hoc command chains.
 - Keep commit subjects conventional so the generated changelog stays useful.
