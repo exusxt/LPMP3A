@@ -5,6 +5,14 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.0.0] - 2026-12-05
+
+### Changed
+
+- Mark the app stable after successful PS5 and USB hardware acceptance testing
+
+[Compare v0.5.0...v1.0.0](https://github.com/exusxt/LPMP3A/compare/v0.5.0...v1.0.0)
+
 ## [v0.5.0] - 2026-12-05
 
 ### Added
