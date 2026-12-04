@@ -82,6 +82,9 @@ Use this skill for versioning, changelog, tags, GitHub Actions releases, or rele
   ```
 
   The `username=exusxt` line is required; without it the helper returns nothing.
+  For pushes, add `-c credential.username=exusxt` and keep
+  `GCM_INTERACTIVE=never`, or Git Credential Manager may open a GUI prompt and
+  hang the command.
 - If the API route is unavailable, edit the release in the browser:
   Releases → select the tag → Edit release → paste the `CHANGELOG.md` section.
 - Use `actions/setup-node@v7` and `actions/upload-artifact@v7`; Node 26 LTS is
