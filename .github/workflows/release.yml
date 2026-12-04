@@ -42,7 +42,7 @@ jobs:
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
             $version = '${{ github.event.inputs.version }}'
           } else {
-            $version = '$env:GITHUB_REF_NAME' -replace '^v', ''
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
           }
           if (-not ($version -match '^\d+\.\d+\.\d+')) {
             throw "Invalid version: $version"
