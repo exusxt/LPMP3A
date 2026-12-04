@@ -19,6 +19,7 @@ import { EngineService, ensureEngineDirs } from './engine'
 import { LibraryService } from './library'
 import { DownloadService, cleanStaging } from './downloads'
 import { FtpService } from './ftp'
+import { UsbService } from './usb'
 import { UpdateService } from './updater'
 import { registerMediaProtocol, registerMediaScheme } from './media'
 import { log } from './logger'
@@ -31,6 +32,7 @@ let engine: EngineService
 let library: LibraryService
 let downloads: DownloadService
 let ftp: FtpService
+let usb: UsbService
 let updater: UpdateService
 
 function broadcast(channel: string, payload: unknown): void {
@@ -135,6 +137,14 @@ function registerWindowIpc(): void {
     })
     return result.canceled ? null : (result.filePaths[0] ?? null)
   })
+  ipcMain.handle('app:pick-usb-root', async () => {
+    if (!mainWindow) return null
+    const result = await dialog.showOpenDialog(mainWindow, {
+      title: 'Select the USB drive root',
+      properties: ['openDirectory']
+    })
+    return result.canceled ? null : (result.filePaths[0] ?? null)
+  })
   ipcMain.handle('app:pick-audio', async () => {
     if (!mainWindow) return []
     const result = await dialog.showOpenDialog(mainWindow, {
@@ -222,6 +232,12 @@ function registerServiceIpc(): void {
   ipcMain.handle('ftp:cancel', () => ftp.cancel())
   ipcMain.handle('ftp:transfer', () => ftp.getTransfer())
 
+  ipcMain.handle('usb:prepare', (_event, songIds: string[], driveRoot: string) =>
+    usb.prepare(Array.isArray(songIds) ? songIds.filter((id) => typeof id === 'string') : [], driveRoot)
+  )
+  ipcMain.handle('usb:cancel', () => usb.cancel())
+  ipcMain.handle('usb:transfer', () => usb.getTransfer())
+
   ipcMain.handle('updater:state', () => updater.getState())
   ipcMain.handle('updater:check', () => updater.check())
   ipcMain.handle('updater:download', () => updater.download())
@@ -238,6 +254,7 @@ function wireEvents(): void {
   engine.on('changed', (status) => broadcast('engine:changed', status))
   engine.on('progress', (progress) => broadcast('engine:progress', progress))
   ftp.on('transfer', (state: TransferState) => broadcast('transfer:changed', state))
+  usb.on('progress', (state) => broadcast('usb:progress', state))
   ftp.on('changed', () => broadcast('ftp:changed', { reason: 'remote' }))
   updater.on('changed', (state) => broadcast('update:changed', state))
 }
@@ -262,6 +279,7 @@ if (!singleInstance) {
     library = new LibraryService(settings)
     downloads = new DownloadService(engine, library)
     ftp = new FtpService(settings, library)
+    usb = new UsbService(library, settings)
     updater = new UpdateService()
     registerWindowIpc()
     registerServiceIpc()

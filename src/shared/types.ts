@@ -255,6 +255,27 @@ export interface TransferSummary {
   message: string
 }
 
+export interface UsbExportState {
+  active: boolean
+  current: number
+  total: number
+  percent: number
+  item: string | null
+  message: string | null
+  error: string | null
+  copied: number
+  skipped: number
+  failed: number
+}
+
+export interface UsbExportResult {
+  ok: boolean
+  copied: number
+  skipped: number
+  failed: number
+  message: string
+}
+
 export interface FtpCredentials {
   host?: string
   port?: number
@@ -290,5 +311,6 @@ export type EventChannel =
   | 'engine:changed'
   | 'engine:progress'
   | 'transfer:changed'
+  | 'usb:progress'
   | 'update:changed'
   | 'ftp:changed'

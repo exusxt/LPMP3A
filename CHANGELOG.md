@@ -5,6 +5,15 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.5.0] - 2026-12-05
+
+### Added
+
+- Prepare USB drives with the Leonida Player folder structure
+- Skip existing song folders to protect files already on the drive
+
+[Compare v0.4.13...v0.5.0](https://github.com/exusxt/LPMP3A/compare/v0.4.13...v0.5.0)
+
 ## [v0.4.13] - 2026-12-04
 
 ### Added
