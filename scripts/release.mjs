@@ -6,7 +6,6 @@
  * Usage: npm run release -- patch|minor|major|x.y.z
  */
 
-import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -27,9 +26,10 @@ const CHANGELOG_HEADER = [
 
 const bump = process.argv[2]
 if (!bump || !/^(patch|minor|major|\d+\.\d+\.\d+)$/.test(bump)) {
-  console.error('Usage: npm run release -- patch|minor|major|x.y.z')
+  console.error('Usage: npm run release -- patch|minor|major|x.y.z [--dry-run]')
   process.exit(1)
 }
+const dryRun = process.argv.includes('--dry-run')
 
 if (!existsSync(changelogFile)) {
   console.error('CHANGELOG.md is missing.')
@@ -73,6 +73,11 @@ console.log(`Releasing ${nextTag}...\n`)
 console.log(section)
 console.log('')
 
+if (dryRun) {
+  console.log(`Dry run: would write ${nextTag} to CHANGELOG.md, package.json and package-lock.json.`)
+  process.exit(0)
+}
+
 let changelog = readFileSync(changelogFile, 'utf8')
 if (!changelog.startsWith('# Changelog')) changelog = CHANGELOG_HEADER + changelog
 if (changelog.includes(`## [${nextTag}]`)) {
@@ -90,11 +95,15 @@ if (changelog.includes(`## [${nextTag}]`)) {
   console.log('Updated CHANGELOG.md')
 }
 
-execFileSync('npm', ['version', nextVersion, '--no-git-tag-version', '--allow-same-version'], {
-  cwd: root,
-  stdio: 'inherit',
-  shell: process.platform === 'win32'
-})
+pkg.version = nextVersion
+writeFileSync(packageFile, `${JSON.stringify(pkg, null, 2)}\n`, 'utf8')
+const lockFile = join(root, 'package-lock.json')
+if (existsSync(lockFile)) {
+  const lock = JSON.parse(readFileSync(lockFile, 'utf8'))
+  lock.version = nextVersion
+  if (lock.packages?.['']) lock.packages[''].version = nextVersion
+  writeFileSync(lockFile, `${JSON.stringify(lock, null, 2)}\n`, 'utf8')
+}
 
 gitRun(['add', 'CHANGELOG.md', 'package.json', 'package-lock.json'], root)
 gitRun(['commit', '-m', `Release ${nextTag}`], root)
