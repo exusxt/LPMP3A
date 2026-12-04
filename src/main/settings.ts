@@ -52,6 +52,7 @@ function defaultSettings(): AppSettings {
       user: '',
       password: '',
       secure: false,
+      safeFileNames: false,
       remoteRoot: DEFAULT_REMOTE_ROOT,
       timeoutMs: 15000,
       retries: 1
@@ -127,6 +128,7 @@ export class SettingsService {
           user: typeof ftp.user === 'string' ? ftp.user : '',
           password: decodePassword(ftp as StoredFtp),
           secure: Boolean(ftp.secure),
+          safeFileNames: ftp.safeFileNames === true,
           remoteRoot:
             typeof ftp.remoteRoot === 'string' && ftp.remoteRoot.trim()
               ? ftp.remoteRoot
@@ -176,6 +178,7 @@ export class SettingsService {
       port: this.data.ftp.port,
       user: this.data.ftp.user,
       secure: this.data.ftp.secure,
+      safeFileNames: this.data.ftp.safeFileNames,
       remoteRoot: this.data.ftp.remoteRoot,
       timeoutMs: this.data.ftp.timeoutMs,
       retries: this.data.ftp.retries,

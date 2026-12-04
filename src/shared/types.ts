@@ -30,6 +30,7 @@ export interface FtpSettings {
   user: string
   password: string
   secure: boolean
+  safeFileNames: boolean
   remoteRoot: string
   timeoutMs: number
   retries: number
@@ -260,6 +261,7 @@ export interface FtpCredentials {
   user?: string
   password?: string
   secure?: boolean
+  safeFileNames?: boolean
   remoteRoot?: string
   timeoutMs?: number
   retries?: number

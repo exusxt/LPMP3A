@@ -26,11 +26,11 @@ import {
   DEFAULT_FTP_PORT,
   MAX_MP3_BYTES,
   describeFtpError,
+  getRemoteFolderName,
   isSafeName,
   joinRemote,
   parseArtistTitle,
   parseInfoJson,
-  sanitizeRemoteName,
   uploadSizeError
 } from '../shared/limits'
 import type { LibraryService } from './library'
@@ -203,6 +203,7 @@ export class FtpService extends EventEmitter {
       user: overrides?.user ?? current.user,
       password: overrides?.password ?? current.password,
       secure: overrides?.secure ?? current.secure,
+      safeFileNames: overrides?.safeFileNames ?? current.safeFileNames,
       remoteRoot: normaliseRoot(overrides?.remoteRoot ?? current.remoteRoot),
       timeoutMs: Number(overrides?.timeoutMs ?? current.timeoutMs) || current.timeoutMs,
       retries: Math.min(
@@ -453,7 +454,7 @@ export class FtpService extends EventEmitter {
           failed += 1
           continue
         }
-        const remoteFolderName = sanitizeRemoteName(song.folderName)
+        const remoteFolderName = getRemoteFolderName(song.folderName, config.safeFileNames)
         const localKey = titleArtistKey(song.title, song.artist)
         if (!existing.has(remoteFolderName) && remoteKeys.has(localKey)) {
           skipped += 1

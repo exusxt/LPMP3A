@@ -92,6 +92,10 @@ export function sanitizeRemoteName(raw: string, fallback = 'Untitled'): string {
   return sanitizeName(raw, fallback)
 }
 
+export function getRemoteFolderName(localFolderName: string, safeFileNames: boolean): string {
+  return safeFileNames ? sanitizeRemoteName(localFolderName) : localFolderName
+}
+
 /** Adds a numeric suffix until the name is not in `used`. */
 export function uniqueName(base: string, used: Set<string>): string {
   const lowerUsed = new Set(Array.from(used, (v) => v.toLowerCase()))
