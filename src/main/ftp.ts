@@ -318,7 +318,7 @@ export class FtpService extends EventEmitter {
         if (entry.isDirectory) {
           let children: Awaited<ReturnType<Client['list']>> = []
           try {
-            children = await client.list(entry.name)
+            children = await client.list(full)
           } catch {
             continue
           }
@@ -637,7 +637,7 @@ export class FtpService extends EventEmitter {
         mkdirSync(itemDir, { recursive: true })
         try {
           let alreadyExists = false
-          const info = await client.list(id).catch(() => null)
+          const info = await client.list(remotePath).catch(() => null)
           if (info) {
             const byLower = new Map(info.map((entry) => [entry.name.toLowerCase(), entry]))
             const audio = byLower.get('song.mp3')
@@ -744,7 +744,7 @@ export class FtpService extends EventEmitter {
         }
         this.updateTransfer({ item: id, message: 'Deleting' })
         try {
-          const info = await client.list(id).catch(() => null)
+          const info = await client.list(target).catch(() => null)
           if (info) {
             await client.removeDir(target)
           } else {
@@ -793,7 +793,7 @@ export class FtpService extends EventEmitter {
         if (entry.isDirectory) {
           const folderPath = joinRemote(root, entry.name)
           if (!folderPath) continue
-          const children = await client.list(entry.name).catch(() => [])
+          const children = await client.list(folderPath).catch(() => [])
           const byLower = new Map(children.map((child) => [child.name.toLowerCase(), child]))
           const info = byLower.get('info.json')
           if (info) {
