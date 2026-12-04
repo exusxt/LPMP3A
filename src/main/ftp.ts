@@ -545,6 +545,7 @@ export class FtpService extends EventEmitter {
     let client: Client | null = null
     let completed = 0
     let failed = 0
+    let skipped = 0
     let lastError = ''
     const staging = join(app.getPath('userData'), 'ftp-staging', randomBytes(4).toString('hex'))
     try {
@@ -572,6 +573,7 @@ export class FtpService extends EventEmitter {
         const itemDir = join(staging, randomBytes(4).toString('hex'))
         mkdirSync(itemDir, { recursive: true })
         try {
+          let alreadyExists = false
           const info = await client.list(remotePath).catch(() => null)
           if (info) {
             const byLower = new Map(info.map((entry) => [entry.name.toLowerCase(), entry]))
@@ -592,21 +594,27 @@ export class FtpService extends EventEmitter {
               if (raw) meta = parseInfoJson(raw)
             }
             const parsed = parseArtistTitle(id)
-            await this.library.importPaths([localAudio], {
+            const imported = await this.library.importPaths([localAudio], {
               title: meta?.title ?? parsed.title,
               artist: meta?.artist ?? parsed.artist,
               coverBuffer
             })
+            alreadyExists = imported.some((result) => result.skipped)
           } else {
             const localAudio = join(itemDir, `${id.replace(/[^\w.-]+/g, '_') || 'song'}.mp3`)
             await this.downloadTo(client, remotePath, localAudio)
             const parsed = parseArtistTitle(id)
-            await this.library.importPaths([localAudio], {
+            const imported = await this.library.importPaths([localAudio], {
               title: parsed.title,
               artist: parsed.artist
             })
+            alreadyExists = imported.some((result) => result.skipped)
           }
-          completed += 1
+          if (alreadyExists) {
+            skipped += 1
+          } else {
+            completed += 1
+          }
         } catch (error) {
           failed += 1
           lastError = error instanceof Error ? error.message : String(error)
@@ -621,11 +629,13 @@ export class FtpService extends EventEmitter {
             // ignore
           }
         }
-        this.updateTransfer({ current: completed + failed })
+        this.updateTransfer({ current: completed + skipped + failed })
       }
-      const message = failed
-        ? `Imported ${completed} song(s); ${failed} failed${lastError ? `: ${lastError}` : ''}`
-        : `Imported ${completed} song(s) from the PS5`
+      const parts: string[] = []
+      if (completed) parts.push(`Imported ${completed} song(s)`)
+      if (skipped) parts.push(`Skipped ${skipped} song(s) already in the local library`)
+      if (failed) parts.push(`${failed} failed`)
+      const message = `${parts.join('; ')}${lastError ? `: ${lastError}` : ''}`
       this.finish('download', message, failed > 0)
       return { ok: failed === 0, completed, failed, message }
     } catch (error) {
