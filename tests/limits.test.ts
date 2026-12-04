@@ -11,7 +11,8 @@ import {
   parseInfoJson,
   sanitizeName,
   sanitizeRemoteName,
-  uniqueName
+  uniqueName,
+  uploadSizeError
 } from '../src/shared/limits'
 
 describe('describeFtpError', () => {
@@ -25,6 +26,18 @@ describe('describeFtpError', () => {
   it('explains an FTP login rejection', () => {
     expect(describeFtpError(new Error('530 Login incorrect')))
       .toContain('login')
+  })
+})
+
+describe('uploadSizeError', () => {
+  it('accepts an exact non-empty transfer and rejects empty or mismatched files', () => {
+    expect(uploadSizeError(128, 128)).toBeNull()
+    expect(uploadSizeError(128, 0)).toContain('Expected 128 bytes')
+    expect(uploadSizeError(0, 0)).toContain('empty')
+  })
+
+  it('rejects a transfer when the PS5 does not report its size', () => {
+    expect(uploadSizeError(128, null)).toContain('cannot be verified')
   })
 })
 

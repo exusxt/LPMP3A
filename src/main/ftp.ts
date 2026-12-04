@@ -7,9 +7,9 @@
 
 import { EventEmitter } from 'node:events'
 import { createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { app } from 'electron'
 import { Client } from 'basic-ftp'
@@ -30,7 +30,8 @@ import {
   joinRemote,
   parseArtistTitle,
   parseInfoJson,
-  sanitizeRemoteName
+  sanitizeRemoteName,
+  uploadSizeError
 } from '../shared/limits'
 import type { LibraryService } from './library'
 import { titleArtistKey } from '../shared/compare'
@@ -538,8 +539,15 @@ export class FtpService extends EventEmitter {
     }
 
     const info = `${JSON.stringify({ title, artist }, null, 2)}\n`
-    await client.uploadFrom(Readable.from([Buffer.from(info, 'utf8')]), `${remoteFolder}/info.json.part`)
-    await replaceRemote(client, `${remoteFolder}/info.json.part`, `${remoteFolder}/info.json`)
+    const infoBuffer = Buffer.from(info, 'utf8')
+    await this.uploadVerified(
+      client,
+      Readable.from([infoBuffer]),
+      infoBuffer.byteLength,
+      `${remoteFolder}/info.json.part`,
+      `${remoteFolder}/info.json`,
+      'info.json'
+    )
   }
 
   private async uploadFile(
@@ -548,7 +556,47 @@ export class FtpService extends EventEmitter {
     remoteTmp: string,
     remoteFinal: string
   ): Promise<void> {
-    await client.uploadFrom(local, remoteTmp)
+    await this.uploadVerified(
+      client,
+      local,
+      statSync(local).size,
+      remoteTmp,
+      remoteFinal,
+      basename(local)
+    )
+  }
+
+  private async uploadVerified(
+    client: Client,
+    source: string | Readable,
+    expectedSize: number,
+    remoteTmp: string,
+    remoteFinal: string,
+    fileName: string
+  ): Promise<void> {
+    const localSizeError = uploadSizeError(expectedSize, expectedSize)
+    if (localSizeError) throw new Error(`Refusing to upload ${fileName}: ${localSizeError}`)
+
+    await client.uploadFrom(source, remoteTmp)
+
+    let remoteSize: number
+    try {
+      remoteSize = await client.size(remoteTmp)
+    } catch (error) {
+      throw new Error(
+        `Could not verify ${fileName} on the PS5: ${describeFtpError(error)}. ` +
+          'The final PS5 file was left unchanged.'
+      )
+    }
+
+    const remoteSizeError = uploadSizeError(expectedSize, remoteSize)
+    if (remoteSizeError) {
+      throw new Error(
+        `Upload verification failed for ${fileName}: ${remoteSizeError} ` +
+          'The final PS5 file was left unchanged.'
+      )
+    }
+
     await replaceRemote(client, remoteTmp, remoteFinal)
   }
 
