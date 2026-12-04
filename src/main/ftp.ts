@@ -34,6 +34,7 @@ import {
   uploadSizeError
 } from '../shared/limits'
 import type { LibraryService } from './library'
+import { listAtRoot } from './ftp-path'
 import { titleArtistKey } from '../shared/compare'
 import { log } from './logger'
 import type { SettingsService } from './settings'
@@ -68,7 +69,7 @@ async function ensureRemoteRoot(client: Client, root: string): Promise<void> {
       // The folder may already exist (550); that is fine.
     }
   }
-  await client.list(clean)
+  await client.cd(clean)
 }
 
 async function readRemoteText(
@@ -273,7 +274,7 @@ export class FtpService extends EventEmitter {
     this.setTransfer({ active: true, kind: 'test', message: 'Connecting...', error: null })
     try {
       client = await this.connectWithRetry(config)
-      const list = await client.list(config.remoteRoot)
+      const list = await listAtRoot(client, config.remoteRoot)
       const folders = list.filter((entry) => entry.isDirectory).length
       const files = list.filter((entry) => entry.isFile).length
       this.setTransfer({
@@ -309,7 +310,7 @@ export class FtpService extends EventEmitter {
     try {
       client = await this.connectWithRetry(config)
       const songs: RemoteSong[] = []
-      const rootEntries = await client.list(config.remoteRoot)
+      const rootEntries = await listAtRoot(client, config.remoteRoot)
       for (const entry of rootEntries) {
         if (entry.name === '.' || entry.name === '..') continue
         const full = joinRemote(config.remoteRoot, entry.name)
@@ -317,7 +318,7 @@ export class FtpService extends EventEmitter {
         if (entry.isDirectory) {
           let children: Awaited<ReturnType<Client['list']>> = []
           try {
-            children = await client.list(full)
+            children = await client.list(entry.name)
           } catch {
             continue
           }
@@ -612,7 +613,7 @@ export class FtpService extends EventEmitter {
     const staging = join(app.getPath('userData'), 'ftp-staging', randomBytes(4).toString('hex'))
     try {
       client = await this.connectWithRetry(config)
-      const list = await client.list(config.remoteRoot)
+      const list = await listAtRoot(client, config.remoteRoot)
       const ids = remoteIds.length
         ? remoteIds
         : list
@@ -636,7 +637,7 @@ export class FtpService extends EventEmitter {
         mkdirSync(itemDir, { recursive: true })
         try {
           let alreadyExists = false
-          const info = await client.list(remotePath).catch(() => null)
+          const info = await client.list(id).catch(() => null)
           if (info) {
             const byLower = new Map(info.map((entry) => [entry.name.toLowerCase(), entry]))
             const audio = byLower.get('song.mp3')
@@ -743,7 +744,7 @@ export class FtpService extends EventEmitter {
         }
         this.updateTransfer({ item: id, message: 'Deleting' })
         try {
-          const info = await client.list(target).catch(() => null)
+          const info = await client.list(id).catch(() => null)
           if (info) {
             await client.removeDir(target)
           } else {
@@ -780,7 +781,7 @@ export class FtpService extends EventEmitter {
     client: Client,
     root: string
   ): Promise<{ count: number; ids: Set<string>; keys: Set<string> }> {
-    const list = await client.list(root)
+    const list = await listAtRoot(client, root)
     const ids = new Set<string>()
     const keys = new Set<string>()
     let count = 0
@@ -792,7 +793,7 @@ export class FtpService extends EventEmitter {
         if (entry.isDirectory) {
           const folderPath = joinRemote(root, entry.name)
           if (!folderPath) continue
-          const children = await client.list(folderPath).catch(() => [])
+          const children = await client.list(entry.name).catch(() => [])
           const byLower = new Map(children.map((child) => [child.name.toLowerCase(), child]))
           const info = byLower.get('info.json')
           if (info) {
