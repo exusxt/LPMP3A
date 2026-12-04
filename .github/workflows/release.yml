@@ -55,6 +55,28 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Create/update GitHub release (tag builds only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          notes_file=$(mktemp)
+          awk -v tag="$GITHUB_REF_NAME" '
+            /^## \[/ {
+              if (f) exit
+              if (index($0, "## [" tag "]") == 1) f = 1
+            }
+            f { print }
+          ' CHANGELOG.md > "$notes_file"
+          if [ -s "$notes_file" ]; then
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file" \
+              || gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file"
+          else
+            gh release create "$GITHUB_REF_NAME" --generate-notes || true
+          fi
+          rm -f "$notes_file"
+
       - name: Build and publish
         run: npx electron-vite build && npx electron-builder --win --publish always
         env:
