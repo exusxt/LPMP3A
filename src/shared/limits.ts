@@ -211,6 +211,19 @@ export function describeFtpError(error: unknown): string {
   return raw || 'The PS5 connection failed.'
 }
 
+export function uploadSizeError(expectedBytes: number, remoteBytes: number | null): string | null {
+  if (!Number.isSafeInteger(expectedBytes) || expectedBytes <= 0) {
+    return 'The local file is empty or has an invalid size.'
+  }
+  if (remoteBytes === null) {
+    return 'The PS5 did not return a file size, so the upload cannot be verified.'
+  }
+  if (remoteBytes !== expectedBytes) {
+    return `Expected ${expectedBytes} bytes, but the PS5 reports ${remoteBytes} bytes.`
+  }
+  return null
+}
+
 /** Byte comparison used when checking remote and local versions. */
 export function sizesDiffer(a: number, b: number): boolean {
   return Math.abs(a - b) > 1024
