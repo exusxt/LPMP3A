@@ -21,7 +21,7 @@ import {
   WifiOff
 } from 'lucide-react'
 import { MAX_SONGS, describeFtpError, formatBytes } from '../../../shared/limits'
-import { compareLibraries } from '../../../shared/compare'
+import { compareLibraries, getSyncUploadIds } from '../../../shared/compare'
 import type {
   AppSettings,
   CompareStatus,
@@ -112,6 +112,7 @@ export function Ps5Screen({
   const compare = useMemo(() => compareLibraries(songs, remoteSongs), [songs, remoteSongs])
 
   const filteredCompare = compare.filter((entry) => compareFilter === 'all' || entry.status === compareFilter)
+  const syncSongIds = getSyncUploadIds(compare, new Set(localReady.map((song) => song.id)))
 
   const persistFtp = async (): Promise<FtpSettings> => {
     const ftp: FtpSettings = {
@@ -172,10 +173,10 @@ export function Ps5Screen({
       const result = await window.api.ftp.upload(ids, true)
       if (result.ok) {
         toast.push('success', result.message)
-        await onRefreshRemote(ftp)
       } else {
         toast.push('error', 'Upload finished with problems', result.message)
       }
+      await onRefreshRemote(ftp)
       setLocalSelected(new Set())
     } catch (error) {
       toast.push('error', 'Upload failed', describeFtpError(error))
@@ -336,7 +337,7 @@ export function Ps5Screen({
         <CapacityCard icon={<HardDrive className="h-4 w-4" />} label="Local songs" value={String(songs.length)} hint={`${localReady.length} uploadable`} />
         <CapacityCard icon={<CheckCircle2 className="h-4 w-4" />} label="On the PS5" value={connected ? String(remoteSongs.length) : '—'} hint={`of ${MAX_SONGS} maximum`} tone="good" />
         <CapacityCard icon={<Gamepad2 className="h-4 w-4" />} label="Free PS5 slots" value={connected ? String(freeSlots) : '—'} hint={freeSlots ? 'Room for more music' : 'Remove songs first'} tone={freeSlots ? 'accent' : 'bad'} />
-        <CapacityCard icon={<ArrowRightLeft className="h-4 w-4" />} label="Needs syncing" value={connected ? String(compare.filter((entry) => entry.status !== 'synced').length) : '—'} hint="Differences found" tone="warn" />
+        <CapacityCard icon={<ArrowRightLeft className="h-4 w-4" />} label="Needs upload" value={connected ? String(syncSongIds.length) : '—'} hint="Local-only or changed" tone={syncSongIds.length ? 'warn' : 'good'} />
       </div>
 
       {transfer?.message ? (
@@ -388,6 +389,18 @@ export function Ps5Screen({
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="md"
+            variant="primary"
+            loading={busy === 'upload'}
+            disabled={!connected || transferActive || !syncSongIds.length}
+            title="Uploads local-only and changed songs. PS5-only songs are left untouched."
+            onClick={() => void upload(syncSongIds)}
+          >
+            <RefreshCw className="h-4 w-4" />
+            Sync to PS5
+            {syncSongIds.length ? <span className="opacity-75">· {syncSongIds.length}</span> : null}
+          </Button>
           {tab === 'remote' ? (
             <>
               <Button
