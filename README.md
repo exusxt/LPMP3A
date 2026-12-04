@@ -1,6 +1,6 @@
 # LPMP3A
 
-**Leonida Player MP3 Assistant** — prepare, manage and deploy your music library for [Leonida Player](https://github.com/) on PlayStation 5.
+**Leonida Player MP3 Assistant** — prepare, manage and deploy your music library for [Leonida Player](https://github.com/exusxt/LPMP3A) on PlayStation 5.
 
 LPMP3A is a Windows desktop app for people who want their own music on the PS5 without fighting folder names, MP3 limits or FTP clients. Import what you already own, download new tracks, fix covers and metadata, then send a perfectly formatted library over FTP.
 
