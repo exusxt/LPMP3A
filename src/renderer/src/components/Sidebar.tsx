@@ -1,17 +1,18 @@
 /** Primary navigation rail with live library/engine/PS5 status. */
 
-import { DownloadCloud, Gamepad2, Home, LibraryBig, Settings, Wifi, WifiOff, Wrench } from 'lucide-react'
+import { DownloadCloud, Gamepad2, HardDrive, Home, LibraryBig, Settings, Wifi, WifiOff, Wrench } from 'lucide-react'
 import type { AppInfo, EngineStatus, LibrarySnapshot, RemoteSnapshot } from '../../../shared/types'
 import { cn } from '../theme'
 import { Badge } from './ui'
 
-export type Screen = 'home' | 'library' | 'downloads' | 'ps5' | 'settings'
+export type Screen = 'home' | 'library' | 'downloads' | 'ps5' | 'usb' | 'settings'
 
 const ITEMS: Array<{ id: Screen; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'library', label: 'Library', icon: LibraryBig },
   { id: 'downloads', label: 'Downloads', icon: DownloadCloud },
   { id: 'ps5', label: 'PS5', icon: Gamepad2 },
+  { id: 'usb', label: 'Prepare USB', icon: HardDrive },
   { id: 'settings', label: 'Settings', icon: Settings }
 ]
 

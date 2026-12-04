@@ -11,6 +11,7 @@ const EVENT_CHANNELS: EventChannel[] = [
   'engine:changed',
   'engine:progress',
   'transfer:changed',
+  'usb:progress',
   'update:changed',
   'ftp:changed'
 ]
@@ -28,6 +29,7 @@ const api: LpApi = {
     openPath: (path) => invoke('app:open-path', path),
     openExternal: (url) => invoke('app:open-external', url),
     pickFolder: () => invoke('app:pick-folder'),
+    pickUsbRoot: () => invoke('app:pick-usb-root'),
     pickAudioFiles: () => invoke('app:pick-audio'),
     pickImage: () => invoke('app:pick-image'),
     pathForFile: (file) => {
@@ -81,6 +83,11 @@ const api: LpApi = {
     remove: (remoteIds) => invoke('ftp:remove', remoteIds),
     cancel: () => invoke('ftp:cancel'),
     transfer: () => invoke('ftp:transfer')
+  },
+  usb: {
+    prepare: (songIds, driveRoot) => invoke('usb:prepare', songIds, driveRoot),
+    cancel: () => invoke('usb:cancel'),
+    transfer: () => invoke('usb:transfer')
   },
   updater: {
     state: () => invoke('updater:state'),

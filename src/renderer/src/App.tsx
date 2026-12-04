@@ -30,6 +30,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { LibraryScreen } from './screens/LibraryScreen'
 import { DownloadsScreen } from './screens/DownloadsScreen'
 import { Ps5Screen } from './screens/Ps5Screen'
+import { UsbScreen } from './screens/UsbScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 
 const SCREEN_TITLES: Record<Screen, { title: string; subtitle: string }> = {
@@ -37,6 +38,7 @@ const SCREEN_TITLES: Record<Screen, { title: string; subtitle: string }> = {
   library: { title: 'Library', subtitle: 'Prepare songs, fix details and send them to Leonida Player' },
   downloads: { title: 'Downloads', subtitle: 'Fetch audio from a link and add it to your library' },
   ps5: { title: 'PlayStation 5', subtitle: 'Transfer music over FTP and keep both libraries in sync' },
+  usb: { title: 'Prepare USB', subtitle: 'Copy prepared songs to a USB drive for transfer to your PS5' },
   settings: { title: 'Settings', subtitle: 'Appearance, audio engine, updates and diagnostics' }
 }
 
@@ -466,6 +468,7 @@ function AppShell(): React.JSX.Element {
                 onRefreshRemote={(ftp) => refreshRemote(ftp)}
               />
             ) : null}
+            {screen === 'usb' ? <UsbScreen library={library} settings={settings} /> : null}
             {screen === 'settings' ? (
               <SettingsScreen
                 settings={settings}

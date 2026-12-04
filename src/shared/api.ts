@@ -16,6 +16,8 @@ import type {
   SongUpdate,
   TransferState,
   TransferSummary,
+  UsbExportResult,
+  UsbExportState,
   UpdateState
 } from './types'
 
@@ -42,6 +44,7 @@ export interface LpApi {
     openPath(path: string): Promise<void>
     openExternal(url: string): Promise<void>
     pickFolder(): Promise<string | null>
+    pickUsbRoot(): Promise<string | null>
     pickAudioFiles(): Promise<string[]>
     pickImage(): Promise<string | null>
     pathForFile(file: File): string
@@ -89,6 +92,11 @@ export interface LpApi {
     remove(remoteIds: string[]): Promise<TransferSummary>
     cancel(): Promise<void>
     transfer(): Promise<TransferState>
+  }
+  usb: {
+    prepare(songIds: string[], driveRoot: string): Promise<UsbExportResult>
+    cancel(): Promise<void>
+    transfer(): Promise<UsbExportState>
   }
   updater: {
     state(): Promise<UpdateState>
