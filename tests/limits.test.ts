@@ -14,20 +14,19 @@ import {
 } from '../src/shared/limits'
 
 describe('sanitizeName', () => {
-  it('replaces characters the PS5 cannot use', () => {
-    expect(sanitizeName('AC/DC: Back <Live>?')).toBe('AC DC Back Live')
+  it('replaces characters and punctuation with PS5-safe underscores', () => {
+    expect(sanitizeName('AC/DC: Back <Live>?')).toBe('AC_DC_Back_Live')
     expect(isSafeName(sanitizeName('AC/DC: Back <Live>?'))).toBe(true)
   })
 
-  describe('sanitizeRemoteName', () => {
-    it('replaces every whitespace run with underscores', () => {
-      expect(sanitizeRemoteName('Vice   Nights')).toBe('Vice_Nights')
-      expect(sanitizeRemoteName('  Summer  Hits  ')).toBe('Summer_Hits')
-    })
+  it('collapses whitespace and trims trailing dots', () => {
+    expect(sanitizeName('  Vice   Nights...  ')).toBe('Vice_Nights')
   })
 
-  it('collapses whitespace and trims trailing dots', () => {
-    expect(sanitizeName('  Vice   Nights...  ')).toBe('Vice Nights')
+  it('transliterates German and accented titles to English ASCII', () => {
+    expect(sanitizeName('Über den Wolken')).toBe('Uber_den_Wolken')
+    expect(sanitizeName('Straße, Straße')).toBe('Strasse_Strasse')
+    expect(sanitizeName('Déjà Vu')).toBe('Deja_Vu')
   })
 
   it('uses a fallback for empty names and escapes reserved Windows names', () => {
@@ -36,10 +35,17 @@ describe('sanitizeName', () => {
   })
 })
 
+describe('sanitizeRemoteName', () => {
+  it('uses the same strict filename rules', () => {
+    expect(sanitizeRemoteName('Vice   Nights')).toBe('Vice_Nights')
+    expect(sanitizeRemoteName('  Summer  Hits  ')).toBe('Summer_Hits')
+  })
+})
+
 describe('uniqueName', () => {
   it('adds a numeric suffix starting at 2, case-insensitively', () => {
-    const used = new Set(['Vice Nights', 'vice nights (2)'])
-    expect(uniqueName('Vice Nights', used)).toBe('Vice Nights (3)')
+    const used = new Set(['Vice_Nights', 'vice_nights_2'])
+    expect(uniqueName('Vice_Nights', used)).toBe('Vice_Nights_3')
   })
 })
 

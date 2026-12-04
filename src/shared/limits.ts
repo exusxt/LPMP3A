@@ -8,7 +8,6 @@ export const MAX_SONGS = 256
 export const MAX_MP3_BYTES = 64 * 1024 * 1024
 export const MAX_COVER_DIMENSION = 2048
 export const FORBIDDEN_NAME_CHARS = /[/\\:*?"<>|]/
-const FORBIDDEN_NAME_CHARS_GLOBAL = /[/\\:*?"<>|]/g
 export const DEFAULT_REMOTE_ROOT = '/data/leonida/player'
 export const DEFAULT_FTP_PORT = 2121
 
@@ -68,12 +67,20 @@ export function formatDuration(seconds: number | null | undefined): string {
  */
 export function sanitizeName(raw: string, fallback = 'Untitled'): string {
   let name = (raw || '')
-    .normalize('NFKC')
-    .replace(FORBIDDEN_NAME_CHARS_GLOBAL, ' ')
-    .replace(/[\u0000-\u001f\u007f]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[. ]+$/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/ẞ/g, 'SS')
+    .replace(/æ/g, 'ae')
+    .replace(/Æ/g, 'AE')
+    .replace(/ø/g, 'o')
+    .replace(/Ø/g, 'O')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'L')
+    .replace(/[^A-Za-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
   if (name.length > 80) name = name.slice(0, 80).trim().replace(/[. ]+$/g, '')
   if (!name) name = fallback
   if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(name)) name = `_${name}`
@@ -83,8 +90,6 @@ export function sanitizeName(raw: string, fallback = 'Untitled'): string {
 /** Makes an already-sanitized name suitable for paths on the PS5. */
 export function sanitizeRemoteName(raw: string, fallback = 'Untitled'): string {
   return sanitizeName(raw, fallback)
-    .replace(/\s+/g, '_')
-    .replace(/_+/g, '_')
 }
 
 /** Adds a numeric suffix until the name is not in `used`. */
@@ -93,7 +98,7 @@ export function uniqueName(base: string, used: Set<string>): string {
   let candidate = base
   let n = 2
   while (lowerUsed.has(candidate.toLowerCase())) {
-    candidate = `${base} (${n})`
+    candidate = `${base}_${n}`
     n += 1
   }
   return candidate
