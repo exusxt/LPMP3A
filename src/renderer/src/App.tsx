@@ -66,6 +66,9 @@ function AppShell(): React.JSX.Element {
   const settingsRef = useRef<AppSettings | null>(null)
   const remoteBusyRef = useRef(false)
   const dragDepth = useRef(0)
+  // Set once a live library event arrives, so the slower bootstrap snapshot
+  // cannot overwrite fresher state (which could leave "Scanning…" stuck).
+  const libraryEventSeen = useRef(false)
 
   useEffect(() => {
     settingsRef.current = settings
@@ -153,7 +156,9 @@ function AppShell(): React.JSX.Element {
           ])
         if (!active) return
         setSettings(nextSettings)
-        setLibrary(snapshot)
+        // The startup scan may have finished while these bootstrapping calls
+        // were in flight. If a live event already updated the library, keep it.
+        if (!libraryEventSeen.current) setLibrary(snapshot)
         setDownloads(jobs)
         setEngine(engineStatus)
         setInfo(appInfo)
@@ -183,7 +188,10 @@ function AppShell(): React.JSX.Element {
   useEffect(() => {
     let timer: number | null = null
     const unsubscribers = [
-      window.api.on('library:changed', (payload) => setLibrary(payload as LibrarySnapshot)),
+      window.api.on('library:changed', (payload) => {
+        libraryEventSeen.current = true
+        setLibrary(payload as LibrarySnapshot)
+      }),
       window.api.on('downloads:changed', (payload) => setDownloads(payload as DownloadJob[])),
       window.api.on('engine:changed', (payload) => setEngine(payload as EngineStatus)),
       window.api.on('engine:progress', (payload) => {

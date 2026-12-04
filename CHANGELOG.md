@@ -2,6 +2,18 @@
 
 All notable changes to LPMP3A are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The library no longer stays in a visual "Scanning…" state after a fast scan (for example an empty library). Completed scans now resolve with `scanning: false`, and a stale startup snapshot can no longer overwrite newer library events.
+- FTP cancellation now marks the transfer as finished immediately instead of leaving it active until the in-flight command times out.
+- Managed engine downloads now abort when no data arrives for 60 seconds, and ffmpeg extraction has a longer timeout on slow disks.
+
+### Changed
+
+- CI and release workflows use Node.js 26 LTS and current `actions/setup-node`, `actions/upload-artifact` releases. An `.nvmrc` and `engines` field document the local Node requirement.
+
 ## [0.1.0] — 2026-12-03
 
 First public build of **Leonida Player MP3 Assistant**.

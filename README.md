@@ -178,7 +178,7 @@ Unsigned Windows apps trigger SmartScreen. Choose **More info → Run anyway** i
 ### Prerequisites
 
 - Windows 10/11
-- Node.js 20 or newer
+- Node.js 26 LTS or newer (Node 24+ works)
 - npm
 
 ### Commands

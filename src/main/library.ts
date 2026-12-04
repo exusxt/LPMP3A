@@ -208,11 +208,11 @@ export class LibraryService extends EventEmitter {
   }
 
   private async performScan(): Promise<LibrarySnapshot> {
+    const root = this.root()
     this.scanning = true
     this.error = null
     this.emit('changed', this.snapshot())
     try {
-      const root = this.root()
       mkdirSync(root, { recursive: true })
       await this.loadCache()
       if (this.cache.root !== root) this.cache = { version: 1, root, entries: {} }
@@ -252,15 +252,16 @@ export class LibraryService extends EventEmitter {
       this.lastScanAt = Date.now()
       this.scheduleCacheSave()
       log.info(`Library scan finished: ${next.size} song(s) in ${root}`)
-      return this.snapshot()
     } catch (error) {
       this.error = error instanceof Error ? error.message : String(error)
       log.error('Library scan failed', error)
-      return this.snapshot()
     } finally {
       this.scanning = false
       this.emit('changed', this.snapshot())
     }
+    // Resolve with a snapshot that already reflects the finished scan, so
+    // callers never receive `scanning: true` for a completed operation.
+    return this.snapshot()
   }
 
   private async buildSong(folderName: string): Promise<LibrarySong | null> {
