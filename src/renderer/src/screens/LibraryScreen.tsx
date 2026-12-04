@@ -289,6 +289,31 @@ export function LibraryScreen({
     }
   }
 
+  const batchCovers = async (): Promise<void> => {
+    const ids = Array.from(selected)
+    if (!ids.length) return
+    setBusy('batch-covers')
+    let fetched = 0
+    let missing = 0
+    try {
+      for (const id of ids) {
+        try {
+          await window.api.library.setCover(id, { type: 'lookup' })
+          fetched += 1
+        } catch {
+          missing += 1
+        }
+      }
+      if (fetched) {
+        toast.push('success', `Updated ${fetched} cover${fetched === 1 ? '' : 's'}`, missing ? `${missing} had no online match.` : undefined)
+      } else {
+        toast.push('info', 'No online covers found', 'Try again later or generate covers instead.')
+      }
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const readySelected = Array.from(selected).filter(
     (id) => songs.find((song) => song.id === id)?.status !== 'invalid'
   )
@@ -374,6 +399,14 @@ export function LibraryScreen({
             <span className="font-semibold">{selected.size}</span> selected
           </span>
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              loading={busy === 'batch-covers'}
+              onClick={() => void batchCovers()}
+            >
+              <ImagePlus className="h-3.5 w-3.5" /> Fetch covers
+            </Button>
             <Button
               size="sm"
               variant="primary"

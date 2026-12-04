@@ -32,6 +32,7 @@ export interface FtpSettings {
   secure: boolean
   remoteRoot: string
   timeoutMs: number
+  retries: number
 }
 
 export interface AppSettings {
@@ -259,6 +260,8 @@ export interface FtpCredentials {
   password?: string
   secure?: boolean
   remoteRoot?: string
+  timeoutMs?: number
+  retries?: number
 }
 
 export interface UploadOptions {

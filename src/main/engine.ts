@@ -17,6 +17,21 @@ const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-
 const FFMPEG_URL =
   'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip'
 
+/** Reads the latest yt-dlp tag from the GitHub release redirect. */
+async function latestYtdlpVersion(): Promise<string | null> {
+  try {
+    const response = await fetch('https://github.com/yt-dlp/yt-dlp/releases/latest', {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: AbortSignal.timeout(15_000)
+    })
+    const location = response.headers.get('location') ?? ''
+    return /\/tag\/([^/?#]+)/.exec(location)?.[1] ?? null
+  } catch {
+    return null
+  }
+}
+
 export interface RunResult {
   code: number | null
   stdout: string
@@ -232,6 +247,23 @@ export class EngineService extends EventEmitter {
 
   isReady(): boolean {
     return this.status.ffmpeg.installed
+  }
+
+  /**
+   * Refreshes yt-dlp on launch when a newer release exists. Sites change often,
+   * and a stale yt-dlp is the most common cause of download failures.
+   */
+  async autoUpdateYtdlp(): Promise<void> {
+    if (!this.status.ytdlp.installed || this.status.ytdlp.busy) return
+    const latest = await latestYtdlpVersion()
+    if (!latest || !this.status.ytdlp.version) return
+    if (latest === this.status.ytdlp.version) return
+    log.info(`Updating yt-dlp ${this.status.ytdlp.version} -> ${latest}`)
+    try {
+      await this.installYtdlp()
+    } catch (error) {
+      log.warn(`Automatic yt-dlp update failed: ${String(error)}`)
+    }
   }
 
   async installYtdlp(): Promise<EngineStatus> {

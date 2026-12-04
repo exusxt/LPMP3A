@@ -85,7 +85,7 @@ The local library may contain more than 256 songs. Upload selection is limited t
 
 ## Importing music
 
-- Use **Add files**, **Add folder**, or drag files and folders anywhere onto the window.
+- Use **Add files**, **Add folder**, or drag files, folders or a supported link anywhere onto the window. Dropped links open in the download queue pre-filled.
 - Folders are scanned recursively. Every supported audio file is imported once.
 - Files are copied into the library, converted when needed and written atomically through a temporary folder.
 - Metadata priority: explicit download metadata → embedded tags → `Artist - Title` in the filename.

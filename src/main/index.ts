@@ -209,6 +209,7 @@ function registerServiceIpc(): void {
 
   ipcMain.handle('ftp:test', (_event, credentials?: FtpCredentials) => ftp.test(credentials))
   ipcMain.handle('ftp:list', (_event, credentials?: FtpCredentials) => ftp.list(credentials))
+  ipcMain.handle('ftp:cached', () => ftp.getCached())
   ipcMain.handle('ftp:upload', (_event, songIds: string[], overwrite?: boolean) =>
     ftp.upload(Array.isArray(songIds) ? songIds : [], overwrite !== false)
   )
@@ -269,7 +270,10 @@ if (!singleInstance) {
     createWindow()
     log.info(`LPMP3A ${app.getVersion()} started; library at ${settings.get().libraryDir}`)
 
-    void engine.refresh(true)
+    void engine
+      .refresh(true)
+      .then(() => engine.autoUpdateYtdlp())
+      .catch((error) => log.warn(`Engine startup check failed: ${String(error)}`))
     void cleanStaging()
     void library.scan()
 

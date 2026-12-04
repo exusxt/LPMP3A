@@ -75,6 +75,7 @@ const api: LpApi = {
   ftp: {
     test: (credentials) => invoke('ftp:test', credentials),
     list: (credentials) => invoke('ftp:list', credentials),
+    cached: () => invoke('ftp:cached'),
     upload: (songIds, overwrite) => invoke('ftp:upload', songIds, overwrite),
     download: (remoteIds) => invoke('ftp:download', remoteIds),
     remove: (remoteIds) => invoke('ftp:remove', remoteIds),

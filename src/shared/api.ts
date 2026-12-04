@@ -83,6 +83,7 @@ export interface LpApi {
   ftp: {
     test(credentials?: FtpCredentials): Promise<FtpTestResult>
     list(credentials?: FtpCredentials): Promise<RemoteSnapshot>
+    cached(): Promise<RemoteSnapshot | null>
     upload(songIds: string[], overwrite?: boolean): Promise<TransferSummary>
     download(remoteIds: string[]): Promise<TransferSummary>
     remove(remoteIds: string[]): Promise<TransferSummary>

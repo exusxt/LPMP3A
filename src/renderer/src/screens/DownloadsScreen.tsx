@@ -1,6 +1,6 @@
 /** Download queue: probe a link, pick playlist tracks, then follow progress. */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
@@ -49,12 +49,16 @@ export function DownloadsScreen({
   downloads,
   engine,
   engineProgress,
-  onNavigateLibrary
+  onNavigateLibrary,
+  pendingUrl,
+  onPendingUrlHandled
 }: {
   downloads: DownloadJob[]
   engine: EngineStatus | null
   engineProgress: BinaryProgress | null
   onNavigateLibrary: () => void
+  pendingUrl?: string | null
+  onPendingUrlHandled?: () => void
 }): React.JSX.Element {
   const toast = useToast()
   const [url, setUrl] = useState('')
@@ -62,6 +66,13 @@ export function DownloadsScreen({
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [probing, setProbing] = useState(false)
   const [installing, setInstalling] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!pendingUrl) return
+    setUrl(pendingUrl)
+    setProbe(null)
+    onPendingUrlHandled?.()
+  }, [pendingUrl, onPendingUrlHandled])
 
   const ready = Boolean(engine?.ytdlp.installed && engine?.ffmpeg.installed)
   const active = downloads.filter((job) => ['downloading', 'processing', 'queued', 'probing'].includes(job.status))

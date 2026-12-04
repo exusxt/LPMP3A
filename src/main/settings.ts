@@ -53,7 +53,8 @@ function defaultSettings(): AppSettings {
       password: '',
       secure: false,
       remoteRoot: DEFAULT_REMOTE_ROOT,
-      timeoutMs: 15000
+      timeoutMs: 15000,
+      retries: 1
     }
   }
 }
@@ -133,7 +134,11 @@ export class SettingsService {
           timeoutMs:
             Number.isInteger(ftp.timeoutMs) && Number(ftp.timeoutMs) >= 1000
               ? Number(ftp.timeoutMs)
-              : 15000
+              : 15000,
+          retries:
+            Number.isInteger(ftp.retries) && Number(ftp.retries) >= 0 && Number(ftp.retries) <= 5
+              ? Number(ftp.retries)
+              : 1
         }
       }
       this.data = settings
@@ -157,6 +162,8 @@ export class SettingsService {
     }
     if (next.ftp.port < 1 || next.ftp.port > 65535) next.ftp.port = DEFAULT_FTP_PORT
     if (!next.ftp.remoteRoot.trim()) next.ftp.remoteRoot = DEFAULT_REMOTE_ROOT
+    next.ftp.timeoutMs = Math.min(60000, Math.max(5000, Number(next.ftp.timeoutMs) || 15000))
+    next.ftp.retries = Math.min(5, Math.max(0, Math.round(Number(next.ftp.retries) || 0)))
     if (!THEME_IDS.includes(next.theme)) next.theme = 'gallery'
     this.data = next
     this.save()
@@ -171,6 +178,7 @@ export class SettingsService {
       secure: this.data.ftp.secure,
       remoteRoot: this.data.ftp.remoteRoot,
       timeoutMs: this.data.ftp.timeoutMs,
+      retries: this.data.ftp.retries,
       ...encodePassword(this.data.ftp.password)
     }
     const stored: StoredSettings = {

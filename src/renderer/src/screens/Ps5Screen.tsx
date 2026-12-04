@@ -74,6 +74,8 @@ export function Ps5Screen({
   const [password, setPassword] = useState(settings?.ftp.password ?? '')
   const [secure, setSecure] = useState(settings?.ftp.secure ?? false)
   const [root, setRoot] = useState(settings?.ftp.remoteRoot ?? '/data/leonida/player')
+  const [timeoutSec, setTimeoutSec] = useState(String(Math.round((settings?.ftp.timeoutMs ?? 15000) / 1000)))
+  const [retries, setRetries] = useState(String(settings?.ftp.retries ?? 1))
   const ftpSignatureRef = useRef(settings ? JSON.stringify(settings.ftp) : '')
   const [busy, setBusy] = useState<string | null>(null)
   const [remoteSelected, setRemoteSelected] = useState<Set<string>>(new Set())
@@ -94,6 +96,8 @@ export function Ps5Screen({
     setPassword(settings.ftp.password)
     setSecure(settings.ftp.secure)
     setRoot(settings.ftp.remoteRoot)
+    setTimeoutSec(String(Math.round(settings.ftp.timeoutMs / 1000)))
+    setRetries(String(settings.ftp.retries))
   }, [settings])
 
   const songs = library?.songs ?? []
@@ -114,7 +118,8 @@ export function Ps5Screen({
       password,
       secure,
       remoteRoot: root.trim() || '/data/leonida/player',
-      timeoutMs: settings?.ftp.timeoutMs ?? 15000
+      timeoutMs: Math.min(60, Math.max(5, Number(timeoutSec) || 15)) * 1000,
+      retries: Math.min(5, Math.max(0, Math.round(Number(retries) || 0)))
     }
     await window.api.settings.update({ ftp })
     return ftp
@@ -279,6 +284,26 @@ export function Ps5Screen({
           <Field label="Remote folder">
             <Input value={root} onChange={(event) => setRoot(event.target.value)} />
           </Field>
+        </div>
+        <div className="mt-3 grid gap-3 sm:grid-cols-[150px_150px_1fr]">
+          <Field label="Timeout (seconds)">
+            <Input
+              value={timeoutSec}
+              onChange={(event) => setTimeoutSec(event.target.value)}
+              inputMode="numeric"
+            />
+          </Field>
+          <Field label="Retries">
+            <Input
+              value={retries}
+              onChange={(event) => setRetries(event.target.value)}
+              inputMode="numeric"
+            />
+          </Field>
+          <p className="self-end text-xs text-lp-muted">
+            Used when the PS5 is slow or briefly drops the connection. Retries apply to the next
+            transfer attempt.
+          </p>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-3">
           <Button variant="primary" loading={busy === 'test'} onClick={() => void testConnection()}>

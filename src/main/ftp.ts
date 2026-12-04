@@ -7,7 +7,7 @@
 
 import { EventEmitter } from 'node:events'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
@@ -36,6 +36,10 @@ import type { SettingsService } from './settings'
 
 function normaliseRoot(root: string): string {
   return `/${root.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')}`
+}
+
+function delay(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 function bufferWriter(chunks: Buffer[]): Writable {
@@ -131,6 +135,7 @@ export class FtpService extends EventEmitter {
   private canceled = false
   private client: Client | null = null
   private transfer: TransferState = emptyTransfer()
+  private cached: RemoteSnapshot | null | undefined = undefined
   private lastEmit = 0
 
   constructor(
@@ -144,6 +149,47 @@ export class FtpService extends EventEmitter {
     return structuredClone(this.transfer)
   }
 
+  /** Last successful remote scan, available before (or without) connecting. */
+  getCached(): RemoteSnapshot | null {
+    if (this.cached === undefined) {
+      this.cached = null
+      try {
+        const file = join(app.getPath('userData'), 'remote-cache.json')
+        if (existsSync(file)) {
+          const parsed = JSON.parse(readFileSync(file, 'utf8')) as Partial<RemoteSnapshot>
+          if (
+            typeof parsed.root === 'string' &&
+            Array.isArray(parsed.songs) &&
+            (parsed.lastScanAt === null || typeof parsed.lastScanAt === 'number')
+          ) {
+            this.cached = {
+              root: parsed.root,
+              songs: parsed.songs,
+              error: null,
+              lastScanAt: parsed.lastScanAt ?? null
+            }
+          }
+        }
+      } catch (error) {
+        log.warn(`Could not read the remote library cache: ${String(error)}`)
+      }
+    }
+    return this.cached ? structuredClone(this.cached) : null
+  }
+
+  private saveCached(snapshot: RemoteSnapshot): void {
+    this.cached = snapshot
+    try {
+      writeFileSync(
+        join(app.getPath('userData'), 'remote-cache.json'),
+        `${JSON.stringify(snapshot)}\n`,
+        'utf8'
+      )
+    } catch (error) {
+      log.warn(`Could not save the remote library cache: ${String(error)}`)
+    }
+  }
+
   private config(overrides?: FtpCredentials): FtpSettings {
     const current = this.settings.get().ftp
     return {
@@ -153,7 +199,11 @@ export class FtpService extends EventEmitter {
       password: overrides?.password ?? current.password,
       secure: overrides?.secure ?? current.secure,
       remoteRoot: normaliseRoot(overrides?.remoteRoot ?? current.remoteRoot),
-      timeoutMs: current.timeoutMs
+      timeoutMs: Number(overrides?.timeoutMs ?? current.timeoutMs) || current.timeoutMs,
+      retries: Math.min(
+        5,
+        Math.max(0, Math.round(Number(overrides?.retries ?? current.retries) || 0))
+      )
     }
   }
 
@@ -183,12 +233,42 @@ export class FtpService extends EventEmitter {
     return client
   }
 
+  /** Reconnects up to the configured number of times before giving up. */
+  private async connectWithRetry(config: FtpSettings): Promise<Client> {
+    let lastError: unknown
+    for (let attempt = 0; attempt <= config.retries; attempt++) {
+      try {
+        return await this.connect(config)
+      } catch (error) {
+        lastError = error
+        if (attempt < config.retries) await delay(500 * (attempt + 1))
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error('Could not connect to the PS5')
+  }
+
+  private async reconnectAfterFailure(
+    client: Client,
+    config: FtpSettings
+  ): Promise<Client | null> {
+    try {
+      if (!client.closed) client.close()
+    } catch {
+      // The old connection may already be unusable.
+    }
+    try {
+      return await this.connectWithRetry(config)
+    } catch {
+      return null
+    }
+  }
+
   async test(overrides?: FtpCredentials): Promise<FtpTestResult> {
     const config = this.config(overrides)
     let client: Client | null = null
     this.setTransfer({ active: true, kind: 'test', message: 'Connecting...', error: null })
     try {
-      client = await this.connect(config)
+      client = await this.connectWithRetry(config)
       const list = await client.list(config.remoteRoot)
       const folders = list.filter((entry) => entry.isDirectory).length
       const files = list.filter((entry) => entry.isFile).length
@@ -223,7 +303,7 @@ export class FtpService extends EventEmitter {
     const config = this.config(overrides)
     let client: Client | null = null
     try {
-      client = await this.connect(config)
+      client = await this.connectWithRetry(config)
       const songs: RemoteSong[] = []
       const rootEntries = await client.list(config.remoteRoot)
       for (const entry of rootEntries) {
@@ -283,11 +363,24 @@ export class FtpService extends EventEmitter {
         }
       }
       songs.sort((a, b) => a.title.localeCompare(b.title))
-      return { root: config.remoteRoot, songs, error: null, lastScanAt: Date.now() }
+      const snapshot: RemoteSnapshot = {
+        root: config.remoteRoot,
+        songs,
+        error: null,
+        lastScanAt: Date.now()
+      }
+      this.saveCached(snapshot)
+      return snapshot
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       log.warn(`FTP list failed: ${message}`)
-      return { root: config.remoteRoot, songs: [], error: message, lastScanAt: Date.now() }
+      const cached = this.getCached()
+      return {
+        root: config.remoteRoot,
+        songs: cached && cached.root === config.remoteRoot ? cached.songs : [],
+        error: message,
+        lastScanAt: cached?.lastScanAt ?? null
+      }
     } finally {
       client?.close()
     }
@@ -329,7 +422,7 @@ export class FtpService extends EventEmitter {
     let failed = 0
     let lastError = ''
     try {
-      client = await this.connect(config)
+      client = await this.connectWithRetry(config)
       const remote = await this.remoteSummary(client, config.remoteRoot)
       let remoteCount = remote.count
       const existing = remote.ids
@@ -361,18 +454,9 @@ export class FtpService extends EventEmitter {
           log.error(`Upload failed for ${song.id}`, error)
           if (this.canceled) throw error
           // A single bad song should not stop the rest, but reconnect if needed.
-          if (!client.closed) {
-            try {
-              client.close()
-            } catch {
-              // ignore
-            }
-            try {
-              client = await this.connect(config)
-            } catch {
-              break
-            }
-          }
+          const replacement = await this.reconnectAfterFailure(client, config)
+          if (!replacement) break
+          client = replacement
         }
         this.updateTransfer({ current: completed + failed })
       }
@@ -450,7 +534,7 @@ export class FtpService extends EventEmitter {
     let lastError = ''
     const staging = join(app.getPath('userData'), 'ftp-staging', randomBytes(4).toString('hex'))
     try {
-      client = await this.connect(config)
+      client = await this.connectWithRetry(config)
       const list = await client.list(config.remoteRoot)
       const ids = remoteIds.length
         ? remoteIds
@@ -513,18 +597,9 @@ export class FtpService extends EventEmitter {
           failed += 1
           lastError = error instanceof Error ? error.message : String(error)
           log.error(`FTP download failed for ${id}`, error)
-          if (!client.closed) {
-            try {
-              client.close()
-            } catch {
-              // ignore
-            }
-            try {
-              client = await this.connect(config)
-            } catch {
-              break
-            }
-          }
+          const replacement = await this.reconnectAfterFailure(client, config)
+          if (!replacement) break
+          client = replacement
         } finally {
           try {
             rmSync(itemDir, { recursive: true, force: true })
@@ -574,7 +649,7 @@ export class FtpService extends EventEmitter {
     let failed = 0
     let lastError = ''
     try {
-      client = await this.connect(config)
+      client = await this.connectWithRetry(config)
       for (const id of remoteIds) {
         if (this.canceled) throw new Error('Transfer cancelled')
         const target = joinRemote(config.remoteRoot, id)
@@ -594,6 +669,10 @@ export class FtpService extends EventEmitter {
         } catch (error) {
           failed += 1
           lastError = error instanceof Error ? error.message : String(error)
+          if (this.canceled) throw error
+          const replacement = await this.reconnectAfterFailure(client, config)
+          if (!replacement) break
+          client = replacement
         }
         this.updateTransfer({ current: completed + failed })
       }

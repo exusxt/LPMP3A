@@ -80,7 +80,8 @@ export function Onboarding({
         password,
         secure,
         remoteRoot: settings.ftp.remoteRoot,
-        timeoutMs: settings.ftp.timeoutMs
+        timeoutMs: settings.ftp.timeoutMs,
+        retries: settings.ftp.retries
       }
       await window.api.settings.update({ ftp })
       setTestResult(await window.api.ftp.test(ftp))

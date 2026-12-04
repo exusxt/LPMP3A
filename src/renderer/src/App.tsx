@@ -65,6 +65,7 @@ function AppShell(): React.JSX.Element {
   const [importing, setImporting] = useState(false)
   const [remoteBusy, setRemoteBusy] = useState(false)
   const [galleryBg, setGalleryBg] = useState<string | null>(null)
+  const [pendingDownloadUrl, setPendingDownloadUrl] = useState<string | null>(null)
   const theme = settings?.theme ?? 'gallery'
   const settingsRef = useRef<AppSettings | null>(null)
   const remoteBusyRef = useRef(false)
@@ -169,7 +170,7 @@ function AppShell(): React.JSX.Element {
     let active = true
     void (async () => {
       try {
-        const [nextSettings, snapshot, jobs, engineStatus, appInfo, updateState, transferState] =
+        const [nextSettings, snapshot, jobs, engineStatus, appInfo, updateState, transferState, cachedRemote] =
           await Promise.all([
             window.api.settings.get(),
             window.api.library.snapshot(),
@@ -177,7 +178,8 @@ function AppShell(): React.JSX.Element {
             window.api.engine.status(),
             window.api.app.info(),
             window.api.updater.state(),
-            window.api.ftp.transfer()
+            window.api.ftp.transfer(),
+            window.api.ftp.cached()
           ])
         if (!active) return
         setSettings(nextSettings)
@@ -189,6 +191,7 @@ function AppShell(): React.JSX.Element {
         setInfo(appInfo)
         setUpdate(updateState)
         setTransfer(transferState)
+        if (cachedRemote && nextSettings.ftp.host) setRemote(cachedRemote)
         if (nextSettings.ftp.host) {
           void window.api.ftp
             .list(nextSettings.ftp)
@@ -244,29 +247,48 @@ function AppShell(): React.JSX.Element {
   }, [refreshRemote])
 
   useEffect(() => {
+    const isFileDrag = (event: DragEvent): boolean =>
+      Boolean(event.dataTransfer?.types.includes('Files'))
+    const isTextDrag = (event: DragEvent): boolean =>
+      Boolean(
+        event.dataTransfer?.types.includes('text/uri-list') ||
+          event.dataTransfer?.types.includes('text/plain')
+      )
     const enter = (event: DragEvent): void => {
-      if (!event.dataTransfer?.types.includes('Files')) return
+      if (!isFileDrag(event) && !isTextDrag(event)) return
       dragDepth.current += 1
       setDragging(true)
     }
     const over = (event: DragEvent): void => {
-      if (!event.dataTransfer?.types.includes('Files')) return
+      if (!isFileDrag(event) && !isTextDrag(event)) return
       event.preventDefault()
-      event.dataTransfer.dropEffect = 'copy'
+      event.dataTransfer!.dropEffect = 'copy'
     }
     const leave = (): void => {
       dragDepth.current = Math.max(0, dragDepth.current - 1)
       if (dragDepth.current === 0) setDragging(false)
     }
     const drop = (event: DragEvent): void => {
-      if (!event.dataTransfer?.types.includes('Files')) return
+      if (!isFileDrag(event) && !isTextDrag(event)) return
       event.preventDefault()
       dragDepth.current = 0
       setDragging(false)
-      const paths = Array.from(event.dataTransfer.files)
+      const paths = Array.from(event.dataTransfer?.files ?? [])
         .map((file) => window.api.app.pathForFile(file))
         .filter(Boolean)
-      if (paths.length) void importPaths(paths)
+      if (paths.length) {
+        void importPaths(paths)
+        return
+      }
+      const text = event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain')
+      const url = text
+        ?.split(/\r?\n/)
+        .map((line) => line.trim())
+        .find((line) => /^https?:\/\//i.test(line))
+      if (url) {
+        setPendingDownloadUrl(url)
+        setScreen('downloads')
+      }
     }
     window.addEventListener('dragenter', enter)
     window.addEventListener('dragover', over)
@@ -420,6 +442,8 @@ function AppShell(): React.JSX.Element {
                 engine={engine}
                 engineProgress={engineProgress}
                 onNavigateLibrary={() => setScreen('library')}
+                pendingUrl={pendingDownloadUrl}
+                onPendingUrlHandled={() => setPendingDownloadUrl(null)}
               />
             ) : null}
             {screen === 'ps5' ? (
@@ -463,9 +487,10 @@ function AppShell(): React.JSX.Element {
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-lp-deep/70 backdrop-blur-sm">
           <div className="animate-fade-in flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-lp-accent/70 bg-lp-panel/90 px-16 py-12 text-center shadow-2xl">
             <DownloadCloud className="h-10 w-10 text-lp-accent" />
-            <p className="text-lg font-semibold">Drop music to add it</p>
+            <p className="text-lg font-semibold">Drop music or a link</p>
             <p className="max-w-sm text-sm text-lp-muted">
-              Files and folders are converted to Leonida-compatible MP3 with covers and info.json.
+              Files and folders are converted to Leonida-compatible MP3. Links open in the download
+              queue.
             </p>
           </div>
         </div>
