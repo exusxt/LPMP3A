@@ -79,6 +79,7 @@ export function Onboarding({
         user,
         password,
         secure,
+        safeFileNames: settings.ftp.safeFileNames,
         remoteRoot: settings.ftp.remoteRoot,
         timeoutMs: settings.ftp.timeoutMs,
         retries: settings.ftp.retries

@@ -5,6 +5,7 @@ import {
   describeFtpError,
   formatBytes,
   formatDuration,
+  getRemoteFolderName,
   isSafeName,
   joinRemote,
   parseArtistTitle,
@@ -67,6 +68,13 @@ describe('sanitizeRemoteName', () => {
   it('uses the same strict filename rules', () => {
     expect(sanitizeRemoteName('Vice   Nights')).toBe('Vice_Nights')
     expect(sanitizeRemoteName('  Summer  Hits  ')).toBe('Summer_Hits')
+  })
+})
+
+describe('getRemoteFolderName', () => {
+  it('preserves the local name unless PS5-safe names are enabled', () => {
+    expect(getRemoteFolderName('Björk - Jóga', false)).toBe('Björk - Jóga')
+    expect(getRemoteFolderName('Björk - Jóga', true)).toBe('Bjork_Joga')
   })
 })
 

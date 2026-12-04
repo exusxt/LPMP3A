@@ -73,6 +73,7 @@ export function Ps5Screen({
   const [user, setUser] = useState(settings?.ftp.user ?? '')
   const [password, setPassword] = useState(settings?.ftp.password ?? '')
   const [secure, setSecure] = useState(settings?.ftp.secure ?? false)
+  const [safeFileNames, setSafeFileNames] = useState(settings?.ftp.safeFileNames ?? false)
   const [root, setRoot] = useState(settings?.ftp.remoteRoot ?? '/data/leonida/player')
   const [timeoutSec, setTimeoutSec] = useState(String(Math.round((settings?.ftp.timeoutMs ?? 15000) / 1000)))
   const [retries, setRetries] = useState(String(settings?.ftp.retries ?? 1))
@@ -95,6 +96,7 @@ export function Ps5Screen({
     setUser(settings.ftp.user)
     setPassword(settings.ftp.password)
     setSecure(settings.ftp.secure)
+    setSafeFileNames(settings.ftp.safeFileNames)
     setRoot(settings.ftp.remoteRoot)
     setTimeoutSec(String(Math.round(settings.ftp.timeoutMs / 1000)))
     setRetries(String(settings.ftp.retries))
@@ -118,6 +120,7 @@ export function Ps5Screen({
       user,
       password,
       secure,
+      safeFileNames,
       remoteRoot: root.trim() || '/data/leonida/player',
       timeoutMs: Math.min(60, Math.max(5, Number(timeoutSec) || 15)) * 1000,
       retries: Math.min(5, Math.max(0, Math.round(Number(retries) || 0)))
@@ -314,10 +317,19 @@ export function Ps5Screen({
             <RefreshCw className="h-4 w-4" /> Refresh library
           </Button>
           <Checkbox label="Use FTPS" checked={secure} onChange={setSecure} />
+          <Checkbox
+            label="Use PS5-safe file and folder names"
+            checked={safeFileNames}
+            onChange={setSafeFileNames}
+          />
           <span className="text-xs text-lp-muted">
             Leave username and password empty for a standard PS5. The password is encrypted on this PC.
           </span>
         </div>
+        <p className="mt-2 text-xs text-lp-muted">
+          Names normally match your local library. Enable this only if a file or folder name cannot be
+          read on the PS5. Required names like <code>song.mp3</code> stay unchanged.
+        </p>
       </Panel>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
