@@ -191,7 +191,13 @@ npm test             # run the Vitest unit tests
 npm run build        # production build into out/
 npm run icons        # regenerate build/icon.ico + PNG assets
 npm run dist:win     # build and package NSIS + portable Windows artifacts
-npm run release -- patch   # bump version, commit and push a v* tag
+npm run release -- patch   # changelog + version bump, commit, tag and push
+```
+
+`npm run release` prepends a `CHANGELOG.md` section rendered from the commits since the previous tag (conventional `feat:`, `fix:` and `chore:` prefixes map to Added, Fixed and Infra). Preview it first with:
+
+```bash
+node scripts/changelog.mjs preview 0.3.0
 ```
 
 The release workflow (`.github/workflows/release.yml`) runs on `v*` tags, builds on `windows-latest`, and publishes the NSIS installer and portable executable to GitHub Releases. It expects the repository's `GITHUB_TOKEN` to have release permission (the default workflow token does).

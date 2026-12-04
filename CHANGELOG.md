@@ -1,41 +1,59 @@
 # Changelog
 
-All notable changes to LPMP3A are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to LPMP3A.
 
-## [Unreleased]
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [v0.2.0] - 2026-12-04
+
+### Added
+
+- Automatic changelog generation from commit history, wired into the release script
+- `.nvmrc` and an `engines` field documenting the supported Node.js version
 
 ### Fixed
 
-- The library no longer stays in a visual "Scanning…" state after a fast scan (for example an empty library). Completed scans now resolve with `scanning: false`, and a stale startup snapshot can no longer overwrite newer library events.
-- FTP cancellation now marks the transfer as finished immediately instead of leaving it active until the in-flight command times out.
-- Managed engine downloads now abort when no data arrives for 60 seconds, and ffmpeg extraction has a longer timeout on slow disks.
+- Rescan no longer appears stuck on "Scanning…" after a fast scan, including an empty library
+- A slow startup snapshot can no longer overwrite newer library state
+- CI and release workflows now check out the repository's SHA-256 object format correctly
 
-### Changed
+### Infra
 
-- CI and release workflows use Node.js 26 LTS and current `actions/setup-node`, `actions/upload-artifact` releases. An `.nvmrc` and `engines` field document the local Node requirement.
+- CI and release workflows use Node.js 26 LTS, `setup-node` v7 and `upload-artifact` v7
+- Release documentation now describes the generated changelog workflow
 
-## [0.1.0] — 2026-12-03
+[Compare v0.1.0...v0.2.0](https://github.com/exusxt/LPMP3A/compare/v0.1.0...v0.2.0)
+
+## [v0.1.0] - 2026-12-03
 
 First public build of **Leonida Player MP3 Assistant**.
 
 ### Added
 
-- Windows Electron app with a Gallery Glass theme system, 14 themes and a first-run wizard.
-- Local library import from files, folders and drag-and-drop, with recursive scanning.
-- ffmpeg conversion to 320 kbps MP3 and automatic bitrate step-down to stay under the 64 MB Leonida limit.
-- Metadata detection from tags, download metadata and `Artist - Title` file names.
-- Cover pipeline: manual, embedded, thumbnail, iTunes/Deezer lookup and generated gradient covers, all normalized to baseline JPEG at 2048×2048 or smaller.
-- Song editing: title, artist, folder rename, audio replacement, cover replacement and in-app preview.
-- Live Leonida compatibility checks for file size, cover format, names, metadata and the 256-song PS5 capacity.
-- yt-dlp download queue with link probing, playlist selection, progress, pause, cancel, retry and automatic import.
-- Managed yt-dlp and ffmpeg/ffprobe installation into the app-data folder; no Python or PATH setup.
-- PS5 FTP integration: connection test, remote root creation, remote scan including loose `Artist - Title.mp3` files, local/remote comparison, upload, download, delete and transfer progress.
-- Atomic remote transfers: temporary file names, rename after completion and `info.json` uploaded last.
-- Settings for library folder, MP3 bitrate, cover lookup, theme, audio engine, updates and diagnostics.
-- Rotating diagnostic log and one-click log folder access.
-- electron-updater support for installed builds, with a releases link for portable builds.
-- GitHub Actions CI (typecheck, unit tests, production build) and a tagged Windows release workflow producing NSIS and portable artifacts.
-- Vitest coverage for name sanitization, collisions, bitrate selection, `info.json` parsing, remote path safety and local/remote comparison.
-- MIT license, README, changelog and generated vinyl-themed app icon.
+- Import local music from files, folders and drag-and-drop, including recursive folders
+- Convert MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF, ALAC, APE, WV and audio in MP4/WebM/MKV containers
+- Convert everything to MP3 at 320 kbps, with automatic bitrate step-down under the 64 MB Leonida limit
+- Read metadata from `info.json`, MP3 tags or `Artist - Title` file names
+- Cover pipeline: manual, embedded, download thumbnail, iTunes/Deezer lookup and generated gradient covers
+- Normalize covers to baseline JPEG at 2048×2048 or smaller
+- Live Leonida checks for file size, cover format, names, metadata and the 256-song PS5 limit
+- Edit title, artist, folder name, audio and cover, with in-app audio preview and seeking
+- Download queue for any yt-dlp-supported source, with link probing, playlist selection, progress, pause, resume, cancel, retry and automatic import
+- Managed yt-dlp and ffmpeg/ffprobe installation in the app-data folder; no Python or PATH setup
+- PS5 FTP integration: connection test, remote root creation, remote scan, local/remote comparison, upload, download and confirmed deletes
+- Remote scan also recognizes loose `Artist - Title.mp3` files
+- Atomic FTP transfers with temporary names, rename after completion and `info.json` uploaded last
+- Cancelling an FTP transfer finishes the transfer state immediately
+- Settings for library folder, MP3 bitrate, cover lookup, theme, audio engine, updates and diagnostics
+- First-run wizard covering the library folder, audio engine and PS5 connection
+- Fourteen themes, including the Gallery Glass family and solid light/dark themes
+- Rotating diagnostic log with one-click log folder access
+- electron-updater support for installed builds, with a releases link for portable builds
 
-[0.1.0]: https://github.com/exusxt/LPMP3A/releases/tag/v0.1.0
+### Infra
+
+- Windows CI for typecheck, unit tests and production build
+- Tag-triggered release workflow producing NSIS and portable x64 artifacts
+- Vitest coverage for name sanitization, collisions, bitrate selection, `info.json` parsing, remote path safety and library comparison
+- MIT license, README and generated vinyl-themed app icon
