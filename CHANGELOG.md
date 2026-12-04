@@ -5,6 +5,15 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.4.13] - 2026-12-04
+
+### Added
+
+- Default new installations to Gallery Purple Glass
+- Add a connection-aware Sync to PS5 button for local library changes
+
+[Compare v0.4.12...v0.4.13](https://github.com/exusxt/LPMP3A/compare/v0.4.12...v0.4.13)
+
 ## [v0.4.12] - 2026-12-04
 
 ### Added

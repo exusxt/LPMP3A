@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { compareCounts, compareLibraries, titleArtistKey } from '../src/shared/compare'
-import type { LibrarySong, RemoteSong } from '../src/shared/types'
+import { compareCounts, compareLibraries, getSyncUploadIds, titleArtistKey } from '../src/shared/compare'
+import type { CompareEntry, LibrarySong, RemoteSong } from '../src/shared/types'
 
 function local(id: string, title: string, artist: string, sizeBytes = 4_000_000): LibrarySong {
   return { id, folderName: id, title, artist, sizeBytes } as LibrarySong
@@ -61,6 +61,22 @@ describe('compareLibraries', () => {
     })
   })
 
+  describe('getSyncUploadIds', () => {
+    it('selects only uploadable local-only and changed songs', () => {
+      const entries: CompareEntry[] = [
+        { songId: 'local', folderName: 'Local', title: 'Local', artist: 'A', status: 'local-only' },
+        { songId: 'changed', folderName: 'Changed', title: 'Changed', artist: 'A', status: 'different' },
+        { songId: 'remote', folderName: 'Remote', title: 'Remote', artist: 'B', status: 'remote-only' },
+        { songId: 'synced', folderName: 'Synced', title: 'Synced', artist: 'C', status: 'synced' },
+        { songId: 'invalid', folderName: 'Invalid', title: 'Invalid', artist: 'D', status: 'local-only' }
+      ]
+
+      expect(getSyncUploadIds(entries, new Set(['local', 'changed', 'synced']))).toEqual([
+        'local',
+        'changed'
+      ])
+    })
+  })
   it('sorts differences before synced songs', () => {
     const entries = compareLibraries(
       [local('A', 'A', 'X'), local('B', 'B', 'X')],

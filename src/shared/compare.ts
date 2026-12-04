@@ -78,6 +78,16 @@ export function compareLibraries(
   })
 }
 
+export function getSyncUploadIds(entries: CompareEntry[], uploadableLocalIds: ReadonlySet<string>): string[] {
+  return entries
+    .filter(
+      (entry) =>
+        (entry.status === 'local-only' || entry.status === 'different') &&
+        uploadableLocalIds.has(entry.songId)
+    )
+    .map((entry) => entry.songId)
+}
+
 /** Counts entries per comparison status; handy for badges and summaries. */
 export function compareCounts(entries: CompareEntry[]): Record<CompareStatus, number> {
   const counts: Record<CompareStatus, number> = {

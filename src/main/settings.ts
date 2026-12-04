@@ -43,7 +43,7 @@ function defaultSettings(): AppSettings {
     libraryDir: join(app.getPath('music'), 'Leonida Player'),
     mp3Bitrate: 320,
     autoCoverLookup: true,
-    theme: 'gallery',
+    theme: 'gallerypurple',
     language: 'en',
     onboarded: false,
     ftp: {
