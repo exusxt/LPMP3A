@@ -32,6 +32,7 @@ import {
   sanitizeRemoteName
 } from '../shared/limits'
 import type { LibraryService } from './library'
+import { titleArtistKey } from '../shared/compare'
 import { log } from './logger'
 import type { SettingsService } from './settings'
 
@@ -434,12 +435,14 @@ export class FtpService extends EventEmitter {
     let client: Client | null = null
     let completed = 0
     let failed = 0
+    let skipped = 0
     let lastError = ''
     try {
       client = await this.connectWithRetry(config)
       const remote = await this.remoteSummary(client, config.remoteRoot)
       let remoteCount = remote.count
       const existing = remote.ids
+      const remoteKeys = remote.keys
       for (const song of selected) {
         if (this.canceled) throw new Error('Transfer cancelled')
         const dir = this.library.songDir(song.id)
@@ -447,21 +450,31 @@ export class FtpService extends EventEmitter {
           failed += 1
           continue
         }
-        if (!existing.has(song.id) && remoteCount >= 256) {
+        const remoteFolderName = sanitizeRemoteName(song.folderName)
+        const localKey = titleArtistKey(song.title, song.artist)
+        if (!existing.has(remoteFolderName) && remoteKeys.has(localKey)) {
+          skipped += 1
+          lastError = `Skipped ${skipped} song(s) already on the PS5`
+          this.updateTransfer({ item: song.title, message: 'Already on PS5' })
+          this.updateTransfer({ current: completed + skipped + failed })
+          continue
+        }
+        if (!existing.has(remoteFolderName) && remoteCount >= 256) {
           lastError = 'The PS5 already has 256 songs'
           break
         }
-        const remoteFolder = joinRemote(config.remoteRoot, sanitizeRemoteName(song.folderName))
+        const remoteFolder = joinRemote(config.remoteRoot, remoteFolderName)
         if (!remoteFolder) {
           failed += 1
           continue
         }
         this.updateTransfer({ item: song.title, message: 'Uploading' })
         try {
+          const wasPresent = existing.has(remoteFolderName)
           await this.uploadSong(client, dir, remoteFolder, song.title, song.artist, overwrite)
           completed += 1
-          existing.add(song.id)
-          if (remoteCount < 256) remoteCount += 1
+          existing.add(remoteFolderName)
+          if (!wasPresent && remoteCount < 256) remoteCount += 1
         } catch (error) {
           failed += 1
           lastError = error instanceof Error ? error.message : String(error)
@@ -472,11 +485,13 @@ export class FtpService extends EventEmitter {
           if (!replacement) break
           client = replacement
         }
-        this.updateTransfer({ current: completed + failed })
+        this.updateTransfer({ current: completed + skipped + failed })
       }
-      const message = failed
-        ? `Uploaded ${completed} song(s); ${failed} failed${lastError ? `: ${lastError}` : ''}`
-        : `Uploaded ${completed} song(s) to the PS5`
+      const parts: string[] = []
+      if (completed) parts.push(`Uploaded ${completed} song(s)`)
+      if (skipped) parts.push(`Skipped ${skipped} song(s) already on the PS5`)
+      if (failed) parts.push(`${failed} failed`)
+      const message = `${parts.join('; ')}${lastError && !skipped ? `: ${lastError}` : ''}`
       this.finish('upload', message, failed > 0)
       this.emit('changed')
       return { ok: failed === 0, completed, failed, message }
@@ -721,18 +736,34 @@ export class FtpService extends EventEmitter {
   private async remoteSummary(
     client: Client,
     root: string
-  ): Promise<{ count: number; ids: Set<string> }> {
+  ): Promise<{ count: number; ids: Set<string>; keys: Set<string> }> {
     const list = await client.list(root)
     const ids = new Set<string>()
+    const keys = new Set<string>()
     let count = 0
     for (const entry of list) {
       if (entry.name === '.' || entry.name === '..') continue
       if (entry.isDirectory || (entry.isFile && entry.name.toLowerCase().endsWith('.mp3'))) {
         count += 1
         ids.add(entry.name)
+        if (entry.isDirectory) {
+          const folderPath = joinRemote(root, entry.name)
+          if (!folderPath) continue
+          const children = await client.list(folderPath).catch(() => [])
+          const byLower = new Map(children.map((child) => [child.name.toLowerCase(), child]))
+          const info = byLower.get('info.json')
+          if (info) {
+            const raw = await readRemoteText(client, `${folderPath}/${info.name}`)
+            const meta = raw ? parseInfoJson(raw) : null
+            if (meta) keys.add(titleArtistKey(meta.title, meta.artist))
+          }
+        } else {
+          const parsed = parseArtistTitle(entry.name)
+          keys.add(titleArtistKey(parsed.title, parsed.artist))
+        }
       }
     }
-    return { count, ids }
+    return { count, ids, keys }
   }
 
   private begin(kind: TransferState['kind'], total: number): void {

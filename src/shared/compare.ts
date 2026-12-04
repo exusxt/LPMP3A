@@ -16,6 +16,10 @@ function key(title: string, artist: string): string {
   return `${normalise(title)}|${normalise(artist)}`
 }
 
+export function titleArtistKey(title: string, artist: string): string {
+  return key(title, artist)
+}
+
 /**
  * Matches local songs to remote songs by folder name first and title+artist
  * second. Songs that match but differ in metadata or file size are marked

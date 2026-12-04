@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareCounts, compareLibraries } from '../src/shared/compare'
+import { compareCounts, compareLibraries, titleArtistKey } from '../src/shared/compare'
 import type { LibrarySong, RemoteSong } from '../src/shared/types'
 
 function local(id: string, title: string, artist: string, sizeBytes = 4_000_000): LibrarySong {
@@ -15,6 +15,14 @@ function remote(
 ): RemoteSong {
   return { id, name: id, title, artist, sizeBytes, kind, hasAudio: true, hasCover: true, hasInfoJson: true, issues: [] }
 }
+
+describe('titleArtistKey', () => {
+  it('normalizes whitespace and case for remote duplicate matching', () => {
+    expect(titleArtistKey('  Vice   Nights ', ' Lucia ')).toBe(
+      titleArtistKey('vice nights', 'lucia')
+    )
+  })
+})
 
 describe('compareLibraries', () => {
   it('matches by folder name and reports identical songs as synced', () => {
