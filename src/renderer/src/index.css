@@ -30,6 +30,39 @@ body {
   @apply bg-lp-bg text-lp-text antialiased;
   margin: 0;
   overflow: hidden;
+}
+
+/* Keep native form text readable across every light and glass theme. */
+input,
+textarea,
+select {
+  color: var(--lp-text);
+  caret-color: var(--lp-accent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--lp-muted);
+  opacity: 0.85;
+}
+
+select option {
+  color: var(--lp-text);
+  background: var(--lp-panel);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--lp-text);
+  transition: background-color 9999s ease-out 0s;
+  box-shadow: 0 0 0 1000px var(--lp-panel2) inset;
   background-image: radial-gradient(
       1100px 620px at 12% -12%,
       color-mix(in srgb, var(--lp-accent) 16%, transparent),
