@@ -5,6 +5,24 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.2.1] - 2026-12-04
+
+### Added
+
+- Gallery Glass themes now use photo backgrounds, with a shuffle button in the header
+- New app icon, regenerated for every Windows icon size
+
+### Fixed
+
+- Downloading a track now finds the managed ffmpeg/ffprobe binaries, so MP3 conversion no longer fails with "ffprobe and ffmpeg not found"
+- Importing a song no longer fails with EPERM when Windows briefly locks the new folder; the move is retried and the temporary folder is cleaned up safely
+
+### Infra
+
+- README screenshot, agent notes and the release skill
+
+[Compare v0.2.0...v0.2.1](https://github.com/exusxt/LPMP3A/compare/v0.2.0...v0.2.1)
+
 ## [v0.2.0] - 2026-12-04
 
 ### Added
