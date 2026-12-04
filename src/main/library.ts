@@ -16,6 +16,7 @@ import {
   statSync
 } from 'node:fs'
 import { open, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, resolve, sep } from 'node:path'
 import { app } from 'electron'
 import {
@@ -113,6 +114,22 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** Best-effort removal for temp paths that antivirus or indexing may still hold. */
+async function removeWithRetry(path: string, recursive = false, attempts = 10): Promise<void> {
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    try {
+      await rm(path, { recursive, force: true })
+      return
+    } catch (error) {
+      if (attempt === attempts - 1) {
+        log.warn(`Could not remove temporary path ${path}: ${String(error)}`)
+        return
+      }
+      await delay(150 * (attempt + 1))
+    }
+  }
+}
+
 /**
  * Moves a finished temp folder to its final song name. Windows can briefly
  * lock freshly written files (Defender, the search indexer), so retry
@@ -120,7 +137,7 @@ function delay(ms: number): Promise<void> {
  */
 async function renameIntoSongFolder(tmpDir: string, root: string, title: string): Promise<string> {
   let lastError: unknown
-  for (let attempt = 0; attempt < 10; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     const finalName = uniqueName(
       sanitizeName(title),
       new Set((await readdir(root)).filter((name) => !name.startsWith('.lpmp3a-tmp-')))
@@ -132,7 +149,7 @@ async function renameIntoSongFolder(tmpDir: string, root: string, title: string)
       lastError = error
       const code = (error as NodeJS.ErrnoException).code
       if (!['EPERM', 'EACCES', 'EBUSY', 'EEXIST', 'ENOTEMPTY'].includes(code ?? '')) throw error
-      await delay(100 * (attempt + 1))
+      await delay(Math.min(500, 100 * (attempt + 1)))
     }
   }
   throw lastError instanceof Error
@@ -142,6 +159,7 @@ async function renameIntoSongFolder(tmpDir: string, root: string, title: string)
 
 export class LibraryService extends EventEmitter {
   private songs = new Map<string, LibrarySong>()
+  private activeTmp = new Set<string>()
   private cache: CacheFile
   private scanning = false
   private lastScanAt: number | null = null
@@ -253,14 +271,8 @@ export class LibraryService extends EventEmitter {
       for (const entry of entries) {
         if (!entry.isDirectory() || !entry.name.startsWith('.lpmp3a-tmp-')) continue
         const full = join(root, entry.name)
-        try {
-          const info = await stat(full)
-          if (Date.now() - info.mtimeMs > 6 * 60 * 60 * 1000) {
-            rmSync(full, { recursive: true, force: true })
-          }
-        } catch {
-          // A folder that disappeared while scanning is fine.
-        }
+        if (this.activeTmp.has(full)) continue
+        await removeWithRetry(full, true)
       }
 
       const folders = entries
@@ -642,6 +654,7 @@ export class LibraryService extends EventEmitter {
 
     const tmpName = `.lpmp3a-tmp-${randomBytes(5).toString('hex')}`
     const tmpDir = join(root, tmpName)
+    this.activeTmp.add(tmpDir)
     mkdirSync(tmpDir, { recursive: true })
     try {
       const sourceSize = statSync(file).size
@@ -666,7 +679,7 @@ export class LibraryService extends EventEmitter {
             outputBitrate = bitrate
             break
           }
-          rmSync(targetAudio, { force: true })
+          rmSync(targetAudio, { force: true, maxRetries: 10, retryDelay: 150 })
         }
         if (!converted) {
           throw new Error(
@@ -686,12 +699,17 @@ export class LibraryService extends EventEmitter {
         coverSource = 'manual'
       }
       if (!coverDone) {
-        const embedded = join(tmpDir, 'embedded-cover.jpg')
-        if (await extractEmbeddedCover(file, embedded)) {
-          coverDone = Boolean(await normalizeCover(embedded, coverTarget))
-          if (coverDone) coverSource = 'embedded'
+        // Outside the song folder: ffmpeg/sharp can briefly lock this file on
+        // Windows, and a leftover must never end up in the finished song.
+        const embedded = join(tmpdir(), `lpmp3a-cover-${randomBytes(5).toString('hex')}.jpg`)
+        try {
+          if (await extractEmbeddedCover(file, embedded)) {
+            coverDone = Boolean(await normalizeCover(embedded, coverTarget))
+            if (coverDone) coverSource = 'embedded'
+          }
+        } finally {
+          await removeWithRetry(embedded)
         }
-        rmSync(embedded, { force: true })
       }
       if (!coverDone && overrides?.thumbnailUrl) {
         coverDone = await coverFromUrl(overrides.thumbnailUrl, coverTarget)
@@ -737,12 +755,10 @@ export class LibraryService extends EventEmitter {
       log.info(`Imported "${title}" by ${artist} into ${finalName}`)
       return { file, ok: true, skipped: false, songId: finalName, title, artist }
     } catch (error) {
-      try {
-        rmSync(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
-      } catch (cleanupError) {
-        log.warn(`Could not remove the temporary import folder ${tmpDir}: ${String(cleanupError)}`)
-      }
+      await removeWithRetry(tmpDir, true)
       throw error
+    } finally {
+      this.activeTmp.delete(tmpDir)
     }
   }
 
