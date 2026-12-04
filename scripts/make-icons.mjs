@@ -1,10 +1,11 @@
 /**
- * Generates the Windows icon set from one vector source. Run `npm run icons`
- * after changing the mark. The .ico contains every size Windows asks for,
- * 16 px through 256 px, and build/icon.png is used for docs and the app window.
+ * Generates the Windows icon set from `build/icon-source.png` when present,
+ * otherwise from the built-in vinyl vector. Run `npm run icons` after changing
+ * the mark. The .ico contains every size Windows asks for, 16 px through
+ * 256 px, and build/icon.png is used for docs and the app window.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
@@ -50,12 +51,15 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" 
 const sizes = [16, 24, 32, 48, 64, 128, 256]
 const temporary = []
 
-writeFileSync(join(buildDir, 'icon.png'), await sharp(Buffer.from(svg)).resize(512, 512).png().toBuffer())
-writeFileSync(join(resourcesDir, 'icon.png'), await sharp(Buffer.from(svg)).resize(512, 512).png().toBuffer())
+const customSource = join(buildDir, 'icon-source.png')
+const source = existsSync(customSource) ? readFileSync(customSource) : Buffer.from(svg)
+
+writeFileSync(join(buildDir, 'icon.png'), await sharp(source).resize(512, 512).png().toBuffer())
+writeFileSync(join(resourcesDir, 'icon.png'), await sharp(source).resize(512, 512).png().toBuffer())
 
 for (const size of sizes) {
   const file = join(buildDir, `icon-${size}.png`)
-  await sharp(Buffer.from(svg)).resize(size, size).png().toFile(file)
+  await sharp(source).resize(size, size).png().toFile(file)
   temporary.push(file)
 }
 

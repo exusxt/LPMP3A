@@ -6,6 +6,10 @@ LPMP3A is a Windows desktop app for people who want their own music on the PS5 w
 
 > LPMP3A is an unofficial community tool. It is not affiliated with Sony, PlayStation, Rockstar Games or the Leonida Player developers.
 
+<p align="center">
+  <img src="docs/readme.webp" alt="LPMP3A — Leonida Player MP3 Assistant" width="820" />
+</p>
+
 ## What it does
 
 - **Import local music** — MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF, ALAC, APE, WV and audio inside MP4/WebM/MKV containers.

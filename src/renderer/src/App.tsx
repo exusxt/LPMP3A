@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertTriangle, DownloadCloud, Gamepad2, RefreshCw, Settings2, Wifi, WifiOff } from 'lucide-react'
+import { AlertTriangle, DownloadCloud, Gamepad2, RefreshCw, Settings2, Shuffle, Wifi, WifiOff } from 'lucide-react'
 import type {
   AppInfo,
   AppSettings,
@@ -19,7 +19,8 @@ import type {
   UpdateState
 } from '../../shared/types'
 import { formatBytes } from '../../shared/limits'
-import { applyTheme } from './theme'
+import { applyTheme, isGalleryTheme } from './theme'
+import { BACKGROUNDS } from './backgrounds'
 import { ToastProvider, useToast } from './components/toast'
 import { TitleBar } from './components/TitleBar'
 import { Sidebar, type Screen } from './components/Sidebar'
@@ -63,6 +64,8 @@ function AppShell(): React.JSX.Element {
   const [dragging, setDragging] = useState(false)
   const [importing, setImporting] = useState(false)
   const [remoteBusy, setRemoteBusy] = useState(false)
+  const [galleryBg, setGalleryBg] = useState<string | null>(null)
+  const theme = settings?.theme ?? 'gallery'
   const settingsRef = useRef<AppSettings | null>(null)
   const remoteBusyRef = useRef(false)
   const dragDepth = useRef(0)
@@ -74,6 +77,28 @@ function AppShell(): React.JSX.Element {
     settingsRef.current = settings
     if (settings) applyTheme(settings.theme)
   }, [settings])
+
+  useEffect(() => {
+    if (!isGalleryTheme(theme)) {
+      setGalleryBg(null)
+      return
+    }
+    setGalleryBg(
+      BACKGROUNDS.length > 0 ? BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)] : null
+    )
+  }, [theme])
+
+  const shuffleBackground = useCallback((): void => {
+    setGalleryBg((previous) => {
+      if (BACKGROUNDS.length === 0) return previous
+      if (BACKGROUNDS.length === 1) return BACKGROUNDS[0]
+      let next = previous
+      while (next === previous) {
+        next = BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)]
+      }
+      return next
+    })
+  }, [])
 
   const reloadSettings = useCallback(async (): Promise<void> => {
     const next = await window.api.settings.get()
@@ -287,9 +312,26 @@ function AppShell(): React.JSX.Element {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <TitleBar />
-      <div className="flex min-h-0 flex-1">
+    <div className="relative flex h-full flex-col overflow-hidden">
+      {isGalleryTheme(theme) && galleryBg ? (
+        <>
+          <img
+            src={galleryBg}
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
+          />
+          <div
+            className="pointer-events-none absolute inset-0 z-0"
+            style={{ background: 'var(--lp-gallery-overlay)' }}
+          />
+        </>
+      ) : null}
+
+      <div className="relative z-10 shrink-0">
+        <TitleBar />
+      </div>
+      <div className="relative z-10 flex min-h-0 flex-1">
         <Sidebar
           screen={screen}
           onNavigate={setScreen}
@@ -316,6 +358,16 @@ function AppShell(): React.JSX.Element {
                 <Badge tone="accent" title={transfer.item ?? undefined}>
                   <DownloadCloud className="h-3 w-3" /> {transfer.percent}% · {transfer.kind}
                 </Badge>
+              ) : null}
+              {isGalleryTheme(theme) && BACKGROUNDS.length > 1 ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title="Shuffle gallery background"
+                  onClick={shuffleBackground}
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                </Button>
               ) : null}
               <Button
                 size="sm"
@@ -440,7 +492,7 @@ function AppShell(): React.JSX.Element {
         </div>
       ) : null}
 
-      <footer className="flex h-7 shrink-0 items-center justify-between border-t border-lp-border/60 bg-lp-deep/40 px-4 text-[10px] text-lp-muted/70">
+      <footer className="relative z-10 flex h-7 shrink-0 items-center justify-between border-t border-lp-border/60 bg-lp-deep/40 px-4 text-[10px] text-lp-muted/70">
         <span className="flex items-center gap-2">
           <Gamepad2 className="h-3 w-3" /> Leonida Player MP3 Assistant
         </span>

@@ -89,24 +89,28 @@ function glass(
   accent2: string,
   text: string,
   muted: string,
-  glow: string
+  glow: string,
+  overlay: string
 ): ThemeVars {
-  return solid({
-    bg: '#0b1020',
-    panel,
-    panel2,
-    deep,
-    border,
-    borderlight,
-    accent,
-    accent2,
-    good: '#34d399',
-    warn: '#fbbf24',
-    bad: '#f87171',
-    muted,
-    text,
-    glow
-  })
+  return {
+    ...solid({
+      bg: '#0b1020',
+      panel,
+      panel2,
+      deep,
+      border,
+      borderlight,
+      accent,
+      accent2,
+      good: '#34d399',
+      warn: '#fbbf24',
+      bad: '#f87171',
+      muted,
+      text,
+      glow
+    }),
+    '--lp-gallery-overlay': overlay
+  }
 }
 
 export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
@@ -122,7 +126,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#a78bfa',
       '#e2e8f0',
       '#8b98b8',
-      '0 0 24px rgba(56, 189, 248, 0.25)'
+      '0 0 24px rgba(56, 189, 248, 0.25)',
+      'rgba(7, 11, 22, 0.55)'
     )
   },
   galleryblack: {
@@ -137,7 +142,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#94a3b8',
       '#e2e8f0',
       '#8b98b8',
-      '0 0 24px rgba(203, 213, 225, 0.22)'
+      '0 0 24px rgba(203, 213, 225, 0.22)',
+      'rgba(0, 0, 0, 0.62)'
     )
   },
   gallerygreen: {
@@ -152,7 +158,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#a3e635',
       '#e7f5ee',
       '#87a89a',
-      '0 0 24px rgba(52, 211, 153, 0.25)'
+      '0 0 24px rgba(52, 211, 153, 0.25)',
+      'rgba(5, 18, 11, 0.50)'
     )
   },
   galleryblue: {
@@ -167,7 +174,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#22d3ee',
       '#e0f2fe',
       '#8aa4c8',
-      '0 0 24px rgba(96, 165, 250, 0.25)'
+      '0 0 24px rgba(96, 165, 250, 0.25)',
+      'rgba(5, 10, 24, 0.50)'
     )
   },
   galleryred: {
@@ -182,7 +190,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#fbbf24',
       '#fde8ea',
       '#d39aa3',
-      '0 0 24px rgba(251, 113, 133, 0.25)'
+      '0 0 24px rgba(251, 113, 133, 0.25)',
+      'rgba(24, 5, 8, 0.50)'
     )
   },
   galleryorange: {
@@ -197,7 +206,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#fbbf24',
       '#fdf0e3',
       '#d3ad92',
-      '0 0 24px rgba(251, 146, 60, 0.25)'
+      '0 0 24px rgba(251, 146, 60, 0.25)',
+      'rgba(26, 11, 3, 0.50)'
     )
   },
   gallerypurple: {
@@ -212,7 +222,8 @@ export const THEMES: Record<ThemeId, { name: string; vars: ThemeVars }> = {
       '#f472b6',
       '#f3ecfc',
       '#b5a6d8',
-      '0 0 24px rgba(167, 139, 250, 0.25)'
+      '0 0 24px rgba(167, 139, 250, 0.25)',
+      'rgba(14, 5, 24, 0.50)'
     )
   },
   midnight: {
