@@ -269,6 +269,7 @@ if (!singleInstance) {
     registerMediaProtocol(library)
     createWindow()
     log.info(`LPMP3A ${app.getVersion()} started; library at ${settings.get().libraryDir}`)
+    void updater.check().catch((error) => log.warn(`Startup update check failed: ${String(error)}`))
 
     void engine
       .refresh(true)

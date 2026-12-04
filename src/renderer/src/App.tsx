@@ -70,6 +70,7 @@ function AppShell(): React.JSX.Element {
   const settingsRef = useRef<AppSettings | null>(null)
   const remoteBusyRef = useRef(false)
   const dragDepth = useRef(0)
+  const updateNoticeShown = useRef(false)
   // Set once a live library event arrives, so the slower bootstrap snapshot
   // cannot overwrite fresher state (which could leave "Scanning…" stuck).
   const libraryEventSeen = useRef(false)
@@ -88,6 +89,16 @@ function AppShell(): React.JSX.Element {
       BACKGROUNDS.length > 0 ? BACKGROUNDS[Math.floor(Math.random() * BACKGROUNDS.length)] : null
     )
   }, [theme])
+
+  useEffect(() => {
+    if (update?.status !== 'available' || updateNoticeShown.current) return
+    updateNoticeShown.current = true
+    toast.push(
+      'info',
+      `LPMP3A ${update.version ?? 'update'} is available`,
+      'Open Settings → Updates to install or download it.'
+    )
+  }, [update, toast])
 
   const shuffleBackground = useCallback((): void => {
     setGalleryBg((previous) => {
@@ -504,6 +515,18 @@ function AppShell(): React.JSX.Element {
             void window.api.settings.get().then(setSettings)
           }}
         />
+      ) : null}
+
+      {update?.status === 'available' && !onboarding ? (
+        <div className="pointer-events-none fixed bottom-10 right-4 z-20">
+          <button
+            className="pointer-events-auto flex items-center gap-2 rounded-full border border-lp-accent/40 bg-lp-accent/10 px-3 py-1.5 text-[11px] text-lp-accent shadow-lg backdrop-blur"
+            onClick={() => setScreen('settings')}
+          >
+            <DownloadCloud className="h-3.5 w-3.5" />
+            Update {update.version ?? ''} available — open Settings
+          </button>
+        </div>
       ) : null}
 
       {!engineReady && !onboarding ? (
