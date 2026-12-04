@@ -33,22 +33,25 @@ body {
 }
 
 /* Keep native form text readable across every light and glass theme. */
-input,
+input:not([type='checkbox']):not([type='radio']),
 textarea,
-select {
-  color: var(--lp-text);
+select,
+.lp-form-control {
+  color-scheme: var(--lp-input-scheme, dark);
+  color: var(--lp-input-text, var(--lp-text));
+  background-color: var(--lp-input-bg, var(--lp-panel2));
   caret-color: var(--lp-accent);
 }
 
 input::placeholder,
 textarea::placeholder {
-  color: var(--lp-muted);
-  opacity: 0.85;
+  color: var(--lp-input-placeholder, var(--lp-muted));
+  opacity: 1;
 }
 
 select option {
-  color: var(--lp-text);
-  background: var(--lp-panel);
+  color: var(--lp-input-text, var(--lp-text));
+  background: var(--lp-input-bg, var(--lp-panel));
 }
 
 input:-webkit-autofill,
@@ -60,9 +63,9 @@ textarea:-webkit-autofill:focus,
 select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
-  -webkit-text-fill-color: var(--lp-text);
+  -webkit-text-fill-color: var(--lp-input-text, var(--lp-text));
   transition: background-color 9999s ease-out 0s;
-  box-shadow: 0 0 0 1000px var(--lp-panel2) inset;
+  box-shadow: 0 0 0 1000px var(--lp-input-bg, var(--lp-panel2)) inset;
   background-image: radial-gradient(
       1100px 620px at 12% -12%,
       color-mix(in srgb, var(--lp-accent) 16%, transparent),

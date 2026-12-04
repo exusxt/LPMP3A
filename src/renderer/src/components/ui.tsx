@@ -85,7 +85,7 @@ export function Input({
   return (
     <input
       className={cn(
-        'h-10 w-full rounded-xl border bg-lp-panel2/80 px-3 text-sm text-lp-text placeholder:text-lp-muted/70 focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
+        'lp-form-control h-10 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
         invalid ? 'border-lp-bad/70' : 'border-lp-border focus:border-lp-accent/60',
         className
       )}
@@ -101,7 +101,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        'w-full resize-none rounded-xl border border-lp-border bg-lp-panel2/80 px-3 py-2 text-sm text-lp-text placeholder:text-lp-muted/70 focus:border-lp-accent/60 focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
+        'lp-form-control w-full resize-none rounded-xl border border-lp-border px-3 py-2 text-sm focus:border-lp-accent/60 focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
         className
       )}
       {...props}
@@ -117,7 +117,7 @@ export function Select({
   return (
     <select
       className={cn(
-        'h-10 w-full rounded-xl border border-lp-border bg-lp-panel2 px-3 text-sm text-lp-text focus:border-lp-accent/60 focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
+        'lp-form-control h-10 w-full rounded-xl border border-lp-border px-3 text-sm focus:border-lp-accent/60 focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
         className
       )}
       {...props}

@@ -75,6 +75,10 @@ function solid(v: Solid): ThemeVars {
     '--lp-bad': v.bad,
     '--lp-muted': v.muted,
     '--lp-text': v.text,
+    '--lp-input-bg': v.panel2,
+    '--lp-input-text': v.text,
+    '--lp-input-placeholder': v.muted,
+    '--lp-input-scheme': v.bg === '#f1f5f9' ? 'light' : 'dark',
     '--lp-glow': v.glow
   }
 }
@@ -109,6 +113,10 @@ function glass(
       text,
       glow
     }),
+    '--lp-input-bg': deep,
+    '--lp-input-text': text,
+    '--lp-input-placeholder': muted,
+    '--lp-input-scheme': 'dark',
     '--lp-gallery-overlay': overlay
   }
 }
