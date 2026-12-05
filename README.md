@@ -1,5 +1,7 @@
 # LPMP3A
 
+[![VirusTotal: clean scan](https://img.shields.io/badge/VirusTotal-Clean%20scan-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/url/476e5156e198e35d21f6c009c59d8bb39811f7d022ce571637da399636512c03?nocache=1)
+
 **Leonida Player MP3 Assistant** — prepare, manage and deploy your music library for Leonida Player mod on PlayStation 5.
 
 LPMP3A is a Windows desktop app for people who want their own music on the PS5 without fighting folder names, MP3 limits or FTP clients. Import what you already own, download new tracks, fix covers and metadata, then send a perfectly formatted library over FTP.
