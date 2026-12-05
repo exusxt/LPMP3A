@@ -318,20 +318,26 @@ export function Ps5Screen({
           <Button variant="outline" loading={busy === 'refresh'} onClick={() => void refresh()}>
             <RefreshCw className="h-4 w-4" /> {t('Refresh library')}
           </Button>
-          <Checkbox label={t('Use FTPS')} checked={secure} onChange={setSecure} />
-          <Checkbox
-            label={t('Use PS5-safe file and folder names')}
-            checked={safeFileNames}
-            onChange={setSafeFileNames}
-          />
+          <div className="min-w-[220px] flex-1 rounded-xl border border-lp-border bg-lp-panel2/40 p-3">
+            <Checkbox label={t('Use FTPS')} checked={secure} onChange={setSecure} />
+            <p className="ml-6 mt-1.5 text-xs leading-relaxed text-lp-muted">
+              {t('Encrypts the connection. Leave this off unless your PS5 FTP server specifically requires FTPS.')}
+            </p>
+          </div>
+          <div className="min-w-[260px] flex-1 rounded-xl border border-lp-border bg-lp-panel2/40 p-3">
+            <Checkbox
+              label={t('Use PS5-safe file and folder names')}
+              checked={safeFileNames}
+              onChange={setSafeFileNames}
+            />
+            <p className="ml-6 mt-1.5 text-xs leading-relaxed text-lp-muted">
+              {t('Converts names to simple English letters and numbers when sending to PS5 or preparing USB. Use only if names are unreadable on PS5; local names stay unchanged.')}
+            </p>
+          </div>
           <span className="text-xs text-lp-muted">
             {t('Leave username and password empty for a standard PS5. The password is encrypted on this PC.')}
           </span>
         </div>
-        <p className="mt-2 text-xs text-lp-muted">
-          {t('Names normally match your local library. Enable this only if a file or folder name cannot be read on the PS5. Required names like')}
-          <code>song.mp3</code> {t('stay unchanged.')}
-        </p>
       </Panel>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
