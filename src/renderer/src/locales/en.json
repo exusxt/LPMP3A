@@ -416,6 +416,7 @@
     "Copy": "Copy",
     "Clipboard is empty": "Clipboard is empty",
     "Could not access clipboard": "Could not access clipboard",
+    "Text input actions": "Text input actions",
     "Link actions": "Link actions"
   }
 }

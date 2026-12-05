@@ -31,7 +31,7 @@ import type {
   RemoteSong,
   TransferState
 } from '../../../shared/types'
-import { Badge, Button, Checkbox, Field, Input, Panel, ProgressBar, Select, Spinner } from '../components/ui'
+import { Badge, Button, Checkbox, ClipboardInput, Field, Panel, ProgressBar, Select, Spinner } from '../components/ui'
 import { Cover } from '../components/Cover'
 import { useToast } from '../components/toast'
 import { cn } from '../theme'
@@ -272,38 +272,38 @@ export function Ps5Screen({
 
         <div className="mt-4 grid gap-3 lg:grid-cols-[1fr_1fr_120px_1fr_1fr]">
           <Field label={t('PS5 IP address')}>
-            <Input value={host} onChange={(event) => setHost(event.target.value)} placeholder="192.168.1.50" />
+            <ClipboardInput value={host} onValueChange={setHost} placeholder="192.168.1.50" />
           </Field>
           <Field label={t('Username (optional)')}>
-            <Input value={user} onChange={(event) => setUser(event.target.value)} placeholder={t('anonymous')} />
+            <ClipboardInput value={user} onValueChange={setUser} placeholder={t('anonymous')} />
           </Field>
           <Field label={t('Port')}>
-            <Input value={port} onChange={(event) => setPort(event.target.value)} inputMode="numeric" />
+            <ClipboardInput value={port} onValueChange={setPort} inputMode="numeric" />
           </Field>
           <Field label={t('Password (optional)')}>
-            <Input
+            <ClipboardInput
               type="password"
               value={password}
-              onChange={(event) => setPassword(event.target.value)}
+              onValueChange={setPassword}
               placeholder={t('none')}
             />
           </Field>
           <Field label={t('Remote folder')}>
-            <Input value={root} onChange={(event) => setRoot(event.target.value)} />
+            <ClipboardInput value={root} onValueChange={setRoot} />
           </Field>
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-[150px_150px_1fr]">
           <Field label={t('Timeout (seconds)')}>
-            <Input
+            <ClipboardInput
               value={timeoutSec}
-              onChange={(event) => setTimeoutSec(event.target.value)}
+              onValueChange={setTimeoutSec}
               inputMode="numeric"
             />
           </Field>
           <Field label={t('Retries')}>
-            <Input
+            <ClipboardInput
               value={retries}
-              onChange={(event) => setRetries(event.target.value)}
+              onValueChange={setRetries}
               inputMode="numeric"
             />
           </Field>

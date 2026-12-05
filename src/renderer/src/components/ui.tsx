@@ -3,11 +3,12 @@
  * to the active theme's CSS variables.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
-import { Loader2, X } from 'lucide-react'
+import { CheckCircle2, ClipboardPaste, Copy, Loader2, Scissors, X } from 'lucide-react'
 import { cn } from '../theme'
 import { useI18n } from '../i18n'
+import { useToast } from './toast'
 
 type Variant = 'primary' | 'outline' | 'ghost' | 'danger' | 'subtle' | 'good'
 type Size = 'sm' | 'md' | 'icon'
@@ -186,13 +187,13 @@ export function Panel({
   )
 }
 
-export function Input({
-  className,
-  invalid,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }): React.JSX.Element {
+export const Input = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
+>(function Input({ className, invalid, ...props }, ref): React.JSX.Element {
   return (
     <input
+      ref={ref}
       className={cn(
         'lp-form-control h-10 w-full rounded-xl border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-lp-accent/50',
         invalid ? 'border-lp-bad/70' : 'border-lp-border focus:border-lp-accent/60',
@@ -200,6 +201,152 @@ export function Input({
       )}
       {...props}
     />
+  )
+})
+
+export function ClipboardInput({
+  value,
+  onValueChange,
+  className,
+  onKeyDown,
+  type = 'text',
+  ...props
+}: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onContextMenu'> & {
+  value: string
+  onValueChange: (value: string) => void
+}): React.JSX.Element {
+  const { t } = useI18n()
+  const toast = useToast()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [menu, setMenu] = useState<{
+    x: number
+    y: number
+    selectionStart: number
+    selectionEnd: number
+  } | null>(null)
+  const [restoreCursor, setRestoreCursor] = useState<number | null>(null)
+
+  useLayoutEffect(() => {
+    if (restoreCursor === null) return
+    const input = inputRef.current
+    input?.focus()
+    input?.setSelectionRange(restoreCursor, restoreCursor)
+    setRestoreCursor(null)
+  }, [restoreCursor, value])
+
+  const openMenu = (input: HTMLInputElement, x: number, y: number): void => {
+    setMenu({
+      x,
+      y,
+      selectionStart: input.selectionStart ?? input.value.length,
+      selectionEnd: input.selectionEnd ?? input.value.length
+    })
+  }
+
+  const handleContextMenu = (event: React.MouseEvent<HTMLInputElement>): void => {
+    event.preventDefault()
+    openMenu(event.currentTarget, event.clientX, event.clientY)
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    onKeyDown?.(event)
+    if (event.defaultPrevented) return
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+    event.preventDefault()
+    const bounds = event.currentTarget.getBoundingClientRect()
+    openMenu(event.currentTarget, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+  }
+
+  const paste = async (): Promise<void> => {
+    if (!menu || props.disabled || props.readOnly) return
+    try {
+      const clipboardText = await window.api.app.readClipboardText()
+      if (!clipboardText) {
+        toast.push('info', t('Clipboard is empty'))
+        return
+      }
+      const input = inputRef.current
+      if (!input) return
+      const nextValue =
+        input.value.slice(0, menu.selectionStart) +
+        clipboardText +
+        input.value.slice(menu.selectionEnd)
+      onValueChange(nextValue)
+      setRestoreCursor(menu.selectionStart + clipboardText.length)
+    } catch (error) {
+      toast.push('error', t('Could not access clipboard'), error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const copySelection = async (cut: boolean): Promise<void> => {
+    if (!menu || menu.selectionStart === menu.selectionEnd || (cut && props.readOnly)) return
+    const input = inputRef.current
+    if (!input) return
+    try {
+      await window.api.app.writeClipboardText(input.value.slice(menu.selectionStart, menu.selectionEnd))
+      if (cut) {
+        onValueChange(input.value.slice(0, menu.selectionStart) + input.value.slice(menu.selectionEnd))
+        setRestoreCursor(menu.selectionStart)
+      }
+    } catch (error) {
+      toast.push('error', t('Could not access clipboard'), error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const actions: ContextMenuAction[] = menu
+    ? [
+        {
+          label: t('Paste'),
+          icon: <ClipboardPaste className="h-4 w-4" />,
+          disabled: props.disabled || props.readOnly,
+          onSelect: () => void paste()
+        },
+        ...(type === 'password'
+          ? []
+          : [
+              {
+                label: t('Cut'),
+                icon: <Scissors className="h-4 w-4" />,
+                disabled: props.disabled || props.readOnly || menu.selectionStart === menu.selectionEnd,
+                onSelect: () => void copySelection(true)
+              },
+              {
+                label: t('Copy'),
+                icon: <Copy className="h-4 w-4" />,
+                disabled: props.disabled || menu.selectionStart === menu.selectionEnd,
+                onSelect: () => void copySelection(false)
+              }
+            ]),
+        {
+          label: t('Select all'),
+          icon: <CheckCircle2 className="h-4 w-4" />,
+          onSelect: () => inputRef.current?.select()
+        }
+      ]
+    : []
+
+  return (
+    <>
+      <Input
+        {...props}
+        ref={inputRef}
+        type={type}
+        value={value}
+        className={className}
+        onChange={(event) => onValueChange(event.target.value)}
+        onContextMenu={handleContextMenu}
+        onKeyDown={handleKeyDown}
+      />
+      {menu ? (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          label={t('Text input actions')}
+          actions={actions}
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
+    </>
   )
 }
 

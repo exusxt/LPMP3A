@@ -416,6 +416,7 @@
     "Copy": "Kopieren",
     "Clipboard is empty": "Zwischenablage ist leer",
     "Could not access clipboard": "Kein Zugriff auf die Zwischenablage",
+    "Text input actions": "Textfeld-Aktionen",
     "Link actions": "Link-Aktionen"
   }
 }
