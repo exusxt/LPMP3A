@@ -31,7 +31,7 @@ import type {
   LibrarySong,
   SongStatus
 } from '../../../shared/types'
-import { Badge, Button, Checkbox, Field, Input, Panel, Select, Spinner } from '../components/ui'
+import { Badge, Button, Checkbox, ContextMenu, Field, Input, Panel, Select, Spinner, type ContextMenuAction } from '../components/ui'
 import { Cover, StatusBadge } from '../components/Cover'
 import { useToast } from '../components/toast'
 import { cn } from '../theme'
@@ -40,6 +40,12 @@ import { useI18n } from '../i18n'
 type Filter = 'all' | SongStatus
 type Sort = 'recent' | 'title' | 'artist' | 'size'
 type View = 'grid' | 'list'
+
+interface SongContextMenuState {
+  song: LibrarySong
+  x: number
+  y: number
+}
 
 export function LibraryScreen({
   library,
@@ -62,6 +68,7 @@ export function LibraryScreen({
   const [view, setView] = useState<View>('grid')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [detailId, setDetailId] = useState<string | null>(null)
+  const [contextMenu, setContextMenu] = useState<SongContextMenuState | null>(null)
   const [title, setTitle] = useState('')
   const [artistField, setArtistField] = useState('')
   const [renameFolder, setRenameFolder] = useState(false)
@@ -103,10 +110,28 @@ export function LibraryScreen({
   }, [detailId])
 
   const openDetail = (song: LibrarySong): void => {
+    setContextMenu(null)
     setDetailId(song.id)
     setTitle(song.title)
     setArtistField(song.artist)
     setRenameFolder(false)
+  }
+
+  const openSongContextMenu = (song: LibrarySong, x: number, y: number): void => {
+    setContextMenu({ song, x, y })
+  }
+
+  const handleSongContextMenu = (event: React.MouseEvent, song: LibrarySong): void => {
+    event.preventDefault()
+    event.stopPropagation()
+    openSongContextMenu(song, event.clientX, event.clientY)
+  }
+
+  const handleSongContextMenuKey = (event: React.KeyboardEvent, song: LibrarySong): void => {
+    if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+    event.preventDefault()
+    const bounds = event.currentTarget.getBoundingClientRect()
+    openSongContextMenu(song, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
   }
 
   const toggle = (id: string): void => {
@@ -461,6 +486,8 @@ export function LibraryScreen({
                 selected.has(song.id) ? 'border-lp-accent/70' : 'border-lp-border'
               )}
               onClick={() => openDetail(song)}
+              onContextMenu={(event) => handleSongContextMenu(event, song)}
+              onKeyDown={(event) => handleSongContextMenuKey(event, song)}
             >
               <div className="relative aspect-square overflow-hidden bg-lp-deep">
                 <Cover
@@ -528,7 +555,12 @@ export function LibraryScreen({
           </div>
           <div className="divide-y divide-lp-border/60">
             {filtered.map((song) => (
-              <div key={song.id} className="grid grid-cols-[28px_1fr_140px_90px_90px_110px] items-center gap-3 px-3 py-2 hover:bg-lp-border/20">
+              <div
+                key={song.id}
+                className="grid grid-cols-[28px_1fr_140px_90px_90px_110px] items-center gap-3 px-3 py-2 hover:bg-lp-border/20"
+                onContextMenu={(event) => handleSongContextMenu(event, song)}
+                onKeyDown={(event) => handleSongContextMenuKey(event, song)}
+              >
                 <input
                   type="checkbox"
                   checked={selected.has(song.id)}
@@ -691,6 +723,39 @@ export function LibraryScreen({
         <div className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lp-border bg-lp-panel px-4 py-2 text-xs shadow-xl">
           <Spinner className="h-3.5 w-3.5" /> {t('Scanning library…')}
         </div>
+      ) : null}
+      {contextMenu ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          label={t('Song actions')}
+          onClose={() => setContextMenu(null)}
+          actions={[
+            {
+              label: t('Edit details'),
+              icon: <Pencil className="h-4 w-4" />,
+              onSelect: () => openDetail(contextMenu.song)
+            },
+            {
+              label: t('Upload to PS5'),
+              icon: <Send className="h-4 w-4" />,
+              disabled: contextMenu.song.status === 'invalid',
+              onSelect: () => void upload([contextMenu.song.id])
+            },
+            {
+              label: t(selected.has(contextMenu.song.id) ? 'Deselect song' : 'Select song'),
+              icon: <CheckCircle2 className="h-4 w-4" />,
+              onSelect: () => toggle(contextMenu.song.id)
+            },
+            {
+              label: t('Delete from library'),
+              icon: <Trash2 className="h-4 w-4" />,
+              danger: true,
+              dividerBefore: true,
+              onSelect: () => void removeSong(contextMenu.song)
+            }
+          ] satisfies ContextMenuAction[]}
+        />
       ) : null}
     </div>
   )

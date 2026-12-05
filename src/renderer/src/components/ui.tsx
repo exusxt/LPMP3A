@@ -3,7 +3,7 @@
  * to the active theme's CSS variables.
  */
 
-import { useEffect, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Loader2, X } from 'lucide-react'
 import { cn } from '../theme'
 import { useI18n } from '../i18n'
@@ -57,6 +57,112 @@ export function Button({
       {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
       {children}
     </button>
+  )
+}
+
+export interface ContextMenuAction {
+  label: string
+  icon?: ReactNode
+  onSelect: () => void
+  disabled?: boolean
+  danger?: boolean
+  dividerBefore?: boolean
+}
+
+export function ContextMenu({
+  x,
+  y,
+  label,
+  actions,
+  onClose
+}: {
+  x: number
+  y: number
+  label: string
+  actions: ContextMenuAction[]
+  onClose: () => void
+}): React.JSX.Element {
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [position, setPosition] = useState({ left: x, top: y })
+
+  useLayoutEffect(() => {
+    const menu = menuRef.current
+    if (!menu) return
+    const bounds = menu.getBoundingClientRect()
+    setPosition({
+      left: Math.max(8, Math.min(x, window.innerWidth - bounds.width - 8)),
+      top: Math.max(8, Math.min(y, window.innerHeight - bounds.height - 8))
+    })
+    menu.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus()
+  }, [x, y])
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent): void => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) onClose()
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick)
+  }, [onClose])
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      onClose()
+      return
+    }
+    if (event.key === 'Tab') {
+      onClose()
+      return
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    )
+    if (!items.length) return
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+    const nextIndex =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? items.length - 1
+          : (currentIndex + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[nextIndex]?.focus()
+  }
+
+  return (
+    <div
+      ref={menuRef}
+      role="menu"
+      aria-label={label}
+      onContextMenu={(event) => event.preventDefault()}
+      onKeyDown={handleKeyDown}
+      className="fixed z-50 min-w-56 rounded-xl border border-lp-borderlight bg-lp-panel p-1.5 shadow-2xl shadow-black/40"
+      style={{ left: position.left, top: position.top }}
+    >
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          role="menuitem"
+          disabled={action.disabled}
+          onClick={() => {
+            onClose()
+            action.onSelect()
+          }}
+          className={cn(
+            'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-lp-accent/70 disabled:cursor-not-allowed disabled:opacity-40',
+            action.dividerBefore && 'mt-1 border-t border-lp-border pt-2',
+            action.danger
+              ? 'text-lp-bad hover:bg-lp-bad/10'
+              : 'text-lp-text hover:bg-lp-border/40'
+          )}
+        >
+          {action.icon}
+          {action.label}
+        </button>
+      ))}
+    </div>
   )
 }
 

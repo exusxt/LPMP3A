@@ -43,6 +43,8 @@ export interface LpApi {
     close(): void
     openPath(path: string): Promise<void>
     openExternal(url: string): Promise<void>
+    readClipboardText(): Promise<string>
+    writeClipboardText(text: string): Promise<void>
     pickFolder(): Promise<string | null>
     pickUsbRoot(): Promise<string | null>
     pickAudioFiles(): Promise<string[]>
