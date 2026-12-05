@@ -32,6 +32,7 @@ import { DownloadsScreen } from './screens/DownloadsScreen'
 import { Ps5Screen } from './screens/Ps5Screen'
 import { UsbScreen } from './screens/UsbScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
+import { I18nProvider, translate } from './i18n'
 
 const SCREEN_TITLES: Record<Screen, { title: string; subtitle: string }> = {
   home: { title: 'Home', subtitle: 'Everything you need to get music onto your PS5' },
@@ -69,6 +70,7 @@ function AppShell(): React.JSX.Element {
   const [galleryBg, setGalleryBg] = useState<string | null>(null)
   const [pendingDownloadUrl, setPendingDownloadUrl] = useState<string | null>(null)
   const theme = settings?.theme ?? 'gallery'
+  const language = settings?.language ?? 'en'
   const settingsRef = useRef<AppSettings | null>(null)
   const remoteBusyRef = useRef(false)
   const dragDepth = useRef(0)
@@ -97,10 +99,10 @@ function AppShell(): React.JSX.Element {
     updateNoticeShown.current = true
     toast.push(
       'info',
-      `LPMP3A ${update.version ?? 'update'} is available`,
-      'Open Settings → Updates to install or download it.'
+      translate(language, 'LPMP3A {version} is available', { version: update.version ?? 'update' }),
+      translate(language, 'Open Settings → Updates to install or download it.')
     )
-  }, [update, toast])
+  }, [update, toast, language])
 
   const shuffleBackground = useCallback((): void => {
     setGalleryBg((previous) => {
@@ -160,23 +162,29 @@ function AppShell(): React.JSX.Element {
         if (imported) {
           toast.push(
             'success',
-            `Added ${imported} song${imported === 1 ? '' : 's'}`,
-            skipped ? `${skipped} duplicate(s) skipped.` : 'Converted and ready for the PS5.'
+            translate(language, 'Added {count} song(s)', { count: imported }),
+            skipped
+              ? translate(language, '{count} duplicate(s) skipped.', { count: skipped })
+              : translate(language, 'Converted and ready for the PS5.')
           )
         }
         if (failed.length) {
-          toast.push('error', `${failed.length} file(s) failed`, failed[0]?.error)
+          toast.push(
+            'error',
+            translate(language, '{count} file(s) failed', { count: failed.length }),
+            failed[0]?.error
+          )
         }
         if (!imported && !failed.length && skipped) {
-          toast.push('info', 'Those songs are already in your library')
+          toast.push('info', translate(language, 'Those songs are already in your library'))
         }
       } catch (error) {
-        toast.push('error', 'Import failed', error instanceof Error ? error.message : String(error))
+        toast.push('error', translate(language, 'Import failed'), error instanceof Error ? error.message : String(error))
       } finally {
         setImporting(false)
       }
     },
-    [toast]
+    [toast, language]
   )
 
   useEffect(() => {
@@ -214,7 +222,11 @@ function AppShell(): React.JSX.Element {
             .catch(() => undefined)
         }
       } catch (error) {
-        toast.push('error', 'Could not start LPMP3A', error instanceof Error ? error.message : String(error))
+        toast.push(
+          'error',
+          translate(language, 'Could not start LPMP3A'),
+          error instanceof Error ? error.message : String(error)
+        )
       } finally {
         if (active) setLoading(false)
       }
@@ -320,7 +332,7 @@ function AppShell(): React.JSX.Element {
       const snapshot = await window.api.library.scan()
       setLibrary(snapshot)
     } catch (error) {
-      toast.push('error', 'Scan failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', translate(language, 'Scan failed'), error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -332,21 +344,27 @@ function AppShell(): React.JSX.Element {
   const remoteConnected = Boolean(remote && !remote.error && remote.lastScanAt)
   const engineReady = Boolean(engine?.ffmpeg.installed)
   const onboarding = Boolean(settings && !settings.onboarded)
-  const heading = SCREEN_TITLES[screen]
+  const heading = {
+    title: translate(language, SCREEN_TITLES[screen].title),
+    subtitle: translate(language, SCREEN_TITLES[screen].subtitle)
+  }
 
   if (loading) {
     return (
-      <div className="flex h-full flex-col">
-        <TitleBar />
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <Spinner className="h-7 w-7" />
-          <p className="text-sm text-lp-muted">Waking up your music library…</p>
+      <I18nProvider language={language}>
+        <div className="flex h-full flex-col">
+          <TitleBar />
+          <div className="flex flex-1 flex-col items-center justify-center gap-3">
+            <Spinner className="h-7 w-7" />
+            <p className="text-sm text-lp-muted">{translate(language, 'Waking up your music library…')}</p>
+          </div>
         </div>
-      </div>
+      </I18nProvider>
     )
   }
 
   return (
+    <I18nProvider language={language}>
     <div className="relative flex h-full flex-col overflow-hidden">
       {isGalleryTheme(theme) && galleryBg ? (
         <>
@@ -386,19 +404,20 @@ function AppShell(): React.JSX.Element {
             <div className="flex items-center gap-2">
               {importing || library?.scanning ? (
                 <Badge tone="accent">
-                  <Spinner className="h-3 w-3" /> {importing ? 'Adding music…' : 'Scanning…'}
+                  <Spinner className="h-3 w-3" />{' '}
+                  {translate(language, importing ? 'Adding music…' : 'Scanning…')}
                 </Badge>
               ) : null}
               {transfer?.active ? (
                 <Badge tone="accent" title={transfer.item ?? undefined}>
-                  <DownloadCloud className="h-3 w-3" /> {transfer.percent}% · {transfer.kind}
+                  <DownloadCloud className="h-3 w-3" /> {transfer.percent}% · {translate(language, transfer.kind ?? 'transfer')}
                 </Badge>
               ) : null}
               {isGalleryTheme(theme) && BACKGROUNDS.length > 1 ? (
                 <Button
                   size="sm"
                   variant="ghost"
-                  title="Shuffle gallery background"
+                  title={translate(language, 'Shuffle gallery background')}
                   onClick={shuffleBackground}
                 >
                   <Shuffle className="h-3.5 w-3.5" />
@@ -407,25 +426,32 @@ function AppShell(): React.JSX.Element {
               <Button
                 size="sm"
                 variant="ghost"
-                title="Rescan the local library"
+                title={translate(language, 'Rescan the local library')}
                 onClick={() => void handleScan()}
                 disabled={importing}
               >
                 <RefreshCw className={library?.scanning ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
-                Rescan
+                {translate(language, 'Rescan')}
               </Button>
               {screen !== 'settings' ? (
-                <Button size="sm" variant="ghost" title="Settings" onClick={() => setScreen('settings')}>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title={translate(language, 'Settings')}
+                  onClick={() => setScreen('settings')}
+                >
                   <Settings2 className="h-3.5 w-3.5" />
                 </Button>
               ) : null}
               <div className="mx-1 h-6 w-px bg-lp-border" />
-              <Badge tone={engineReady ? 'good' : 'warn'} title="Audio engine status">
-                {engineReady ? 'Engine ready' : 'Engine missing'}
+              <Badge tone={engineReady ? 'good' : 'warn'} title={translate(language, 'Audio engine status')}>
+                {translate(language, engineReady ? 'Engine ready' : 'Engine missing')}
               </Badge>
-              <Badge tone={remoteConnected ? 'good' : 'neutral'} title="PS5 connection">
+              <Badge tone={remoteConnected ? 'good' : 'neutral'} title={translate(language, 'PS5 connection')}>
                 {remoteConnected ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-                {remoteConnected ? `${remote?.songs.length ?? 0} on PS5` : 'PS5 offline'}
+                {remoteConnected
+                  ? translate(language, '{count} on PS5', { count: remote?.songs.length ?? 0 })
+                  : translate(language, 'PS5 offline')}
               </Badge>
             </div>
           </header>
@@ -492,7 +518,7 @@ function AppShell(): React.JSX.Element {
       {remoteBusy ? (
         <div className="pointer-events-none fixed bottom-3 left-1/2 z-30 -translate-x-1/2">
           <span className="flex items-center gap-2 rounded-full border border-lp-border bg-lp-panel px-3 py-1.5 text-[11px] text-lp-muted shadow-xl">
-            <Spinner className="h-3 w-3" /> Reading the PS5 library…
+            <Spinner className="h-3 w-3" /> {translate(language, 'Reading the PS5 library…')}
           </span>
         </div>
       ) : null}
@@ -501,10 +527,12 @@ function AppShell(): React.JSX.Element {
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-lp-deep/70 backdrop-blur-sm">
           <div className="animate-fade-in flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-lp-accent/70 bg-lp-panel/90 px-16 py-12 text-center shadow-2xl">
             <DownloadCloud className="h-10 w-10 text-lp-accent" />
-            <p className="text-lg font-semibold">Drop music or a link</p>
+            <p className="text-lg font-semibold">{translate(language, 'Drop music or a link')}</p>
             <p className="max-w-sm text-sm text-lp-muted">
-              Files and folders are converted to Leonida-compatible MP3. Links open in the download
-              queue.
+              {translate(
+                language,
+                'Files and folders are converted to Leonida-compatible MP3. Links open in the download queue.'
+              )}
             </p>
           </div>
         </div>
@@ -527,7 +555,9 @@ function AppShell(): React.JSX.Element {
             onClick={() => setScreen('settings')}
           >
             <DownloadCloud className="h-3.5 w-3.5" />
-            Update {update.version ?? ''} available — open Settings
+            {translate(language, 'Update {version} available — open Settings', {
+              version: update.version ?? ''
+            })}
           </button>
         </div>
       ) : null}
@@ -538,7 +568,8 @@ function AppShell(): React.JSX.Element {
             className="pointer-events-auto flex items-center gap-2 rounded-full border border-lp-warn/40 bg-lp-warn/10 px-3 py-1.5 text-[11px] text-lp-warn shadow-lg backdrop-blur"
             onClick={() => setScreen('settings')}
           >
-            <AlertTriangle className="h-3.5 w-3.5" /> Audio engine not installed — open Settings
+            <AlertTriangle className="h-3.5 w-3.5" />{' '}
+            {translate(language, 'Audio engine not installed — open Settings')}
           </button>
         </div>
       ) : null}
@@ -553,5 +584,6 @@ function AppShell(): React.JSX.Element {
         </span>
       </footer>
     </div>
+    </I18nProvider>
   )
 }

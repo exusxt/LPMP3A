@@ -18,6 +18,7 @@ import type { AppSettings, EngineStatus } from '../../../shared/types'
 import { Button, Checkbox, Field, Input, Spinner } from './ui'
 import { Logo } from './Logo'
 import { cn } from '../theme'
+import { useI18n } from '../i18n'
 
 const STEPS = [
   { title: 'Your music folder', icon: Folder },
@@ -34,6 +35,7 @@ export function Onboarding({
   engine: EngineStatus | null
   onDone: () => void
 }): React.JSX.Element {
+  const { t } = useI18n()
   const [step, setStep] = useState(0)
   const [libraryDir, setLibraryDir] = useState(settings.libraryDir)
   const [host, setHost] = useState(settings.ftp.host)
@@ -105,9 +107,9 @@ export function Onboarding({
           <div className="flex items-center gap-3">
             <Logo size="lg" />
             <div>
-              <h1 className="text-xl font-semibold">Welcome to LPMP3A</h1>
+              <h1 className="text-xl font-semibold">{t('Welcome to LPMP3A')}</h1>
               <p className="text-sm text-lp-muted">
-                Prepare, preview and send your music library to Leonida Player.
+                {t('Prepare, preview and send your music library to Leonida Player.')}
               </p>
             </div>
           </div>
@@ -134,7 +136,7 @@ export function Onboarding({
                       index === step ? 'font-medium text-lp-text' : 'text-lp-muted'
                     )}
                   >
-                    {item.title}
+                    {t(item.title)}
                   </span>
                   {index < STEPS.length - 1 ? (
                     <div className={cn('h-px flex-1', index < step ? 'bg-lp-good/40' : 'bg-lp-border')} />
@@ -149,21 +151,21 @@ export function Onboarding({
           {step === 0 ? (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold">
-                <Folder className="h-4 w-4 text-lp-accent" /> Where should your prepared songs live?
+                <Folder className="h-4 w-4 text-lp-accent" /> {t('Where should your prepared songs live?')}
               </div>
               <p className="text-sm text-lp-muted">
-                Every song becomes its own folder with <code>song.mp3</code>, <code>cover.jpg</code> and{' '}
-                <code>info.json</code> — exactly the layout Leonida Player expects. Your original files are
-                never moved or deleted.
+                {t('Every song becomes its own folder with')}
+                <code>song.mp3</code>, <code>cover.jpg</code> {t('and')}
+                <code>info.json</code> {t('— exactly the layout Leonida Player expects. Your original files are never moved or deleted.')}
               </p>
               <div className="rounded-xl border border-lp-border bg-lp-panel2/60 p-3">
                 <p className="break-all text-sm">{libraryDir}</p>
                 <Button className="mt-3" variant="subtle" onClick={() => void pickFolder()}>
-                  <Folder className="h-4 w-4" /> Choose another folder
+                  <Folder className="h-4 w-4" /> {t('Choose another folder')}
                 </Button>
               </div>
               <p className="flex items-center gap-2 text-xs text-lp-muted">
-                <Music2 className="h-3.5 w-3.5" /> You can add music from files, folders or links later.
+                <Music2 className="h-3.5 w-3.5" /> {t('You can add music from files, folders or links later.')}
               </p>
             </div>
           ) : null}
@@ -171,18 +173,17 @@ export function Onboarding({
           {step === 1 ? (
             <div className="space-y-3">
               <p className="text-sm text-lp-muted">
-                LPMP3A manages ffmpeg and yt-dlp for you. ffmpeg is required to convert audio and create
-                covers. yt-dlp is only needed for downloading from links.
+                {t('LPMP3A manages ffmpeg and yt-dlp for you. ffmpeg is required to convert audio and create covers. yt-dlp is only needed for downloading from links.')}
               </p>
               <div className="rounded-xl border border-lp-border bg-lp-panel2/60 p-4">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">ffmpeg + ffprobe</p>
-                    <p className="text-xs text-lp-muted">Required · converts to MP3 and reads metadata</p>
+                    <p className="text-xs text-lp-muted">{t('Required · converts to MP3 and reads metadata')}</p>
                   </div>
                   {engineReady ? (
                     <span className="flex items-center gap-1.5 text-xs text-lp-good">
-                      <CheckCircle2 className="h-4 w-4" /> Ready
+                      <CheckCircle2 className="h-4 w-4" /> {t('Ready')}
                     </span>
                   ) : (
                     <Button
@@ -191,7 +192,7 @@ export function Onboarding({
                       loading={busy === 'ffmpeg' || Boolean(engine?.ffmpeg.busy)}
                       onClick={() => void install('ffmpeg')}
                     >
-                      Install
+                      {t('Install')}
                     </Button>
                   )}
                 </div>
@@ -200,11 +201,11 @@ export function Onboarding({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold">yt-dlp</p>
-                    <p className="text-xs text-lp-muted">Optional · downloads music from links</p>
+                    <p className="text-xs text-lp-muted">{t('Optional · downloads music from links')}</p>
                   </div>
                   {ytdlpReady ? (
                     <span className="flex items-center gap-1.5 text-xs text-lp-good">
-                      <CheckCircle2 className="h-4 w-4" /> Ready
+                      <CheckCircle2 className="h-4 w-4" /> {t('Ready')}
                     </span>
                   ) : (
                     <Button
@@ -213,14 +214,14 @@ export function Onboarding({
                       loading={busy === 'ytdlp' || Boolean(engine?.ytdlp.busy)}
                       onClick={() => void install('ytdlp')}
                     >
-                      Install
+                      {t('Install')}
                     </Button>
                   )}
                 </div>
               </div>
               {busy === 'ffmpeg' || busy === 'ytdlp' ? (
                 <div className="flex items-center gap-2 text-xs text-lp-muted">
-                  <Spinner className="h-4 w-4" /> Downloading and installing — this can take a minute.
+                  <Spinner className="h-4 w-4" /> {t('Downloading and installing — this can take a minute.')}
                 </div>
               ) : null}
             </div>
@@ -229,49 +230,48 @@ export function Onboarding({
           {step === 2 ? (
             <div className="space-y-3">
               <p className="text-sm text-lp-muted">
-                Enter the IP shown on your PS5. The default FTP port is 2121. Username and password are
-                usually both empty on a PS5.
+                {t('Enter the IP shown on your PS5. The default FTP port is 2121. Username and password are usually both empty on a PS5.')}
               </p>
               <div className="grid grid-cols-3 gap-3">
-                <Field label="PS5 IP address" className="col-span-2">
+                <Field label={t('PS5 IP address')} className="col-span-2">
                   <Input
                     value={host}
                     onChange={(event) => setHost(event.target.value)}
                     placeholder="192.168.1.50"
                   />
                 </Field>
-                <Field label="Port">
+                <Field label={t('Port')}>
                   <Input value={port} onChange={(event) => setPort(event.target.value)} inputMode="numeric" />
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Username (optional)">
-                  <Input value={user} onChange={(event) => setUser(event.target.value)} placeholder="anonymous" />
+                <Field label={t('Username (optional)')}>
+                  <Input value={user} onChange={(event) => setUser(event.target.value)} placeholder={t('anonymous')} />
                 </Field>
-                <Field label="Password (optional)">
+                <Field label={t('Password (optional)')}>
                   <Input
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder="none"
+                    placeholder={t('none')}
                   />
                 </Field>
               </div>
               <Checkbox
-                label="Use FTPS (only if your PS5 FTP server requires it)"
+                label={t('Use FTPS (only if your PS5 FTP server requires it)')}
                 checked={secure}
                 onChange={setSecure}
               />
               <div className="flex items-center gap-3">
                 <Button variant="subtle" loading={busy === 'ftp'} onClick={() => void testConnection()}>
-                  Test connection
+                  {t('Test connection')}
                 </Button>
                 {testResult ? (
                   <span className={cn('text-xs', testResult.ok ? 'text-lp-good' : 'text-lp-bad')}>
                     {testResult.message}
                   </span>
                 ) : (
-                  <span className="text-xs text-lp-muted">You can skip this and connect later.</span>
+                  <span className="text-xs text-lp-muted">{t('You can skip this and connect later.')}</span>
                 )}
               </div>
             </div>
@@ -280,19 +280,19 @@ export function Onboarding({
 
         <div className="flex items-center justify-between border-t border-lp-border px-7 py-4">
           <Button variant="ghost" onClick={() => setStep((current) => Math.max(0, current - 1))} disabled={step === 0}>
-            <ArrowLeft className="h-4 w-4" /> Back
+            <ArrowLeft className="h-4 w-4" /> {t('Back')}
           </Button>
           <div className="flex items-center gap-2">
             <Button variant="ghost" onClick={() => void finish()}>
-              Skip setup
+              {t('Skip setup')}
             </Button>
             {step < STEPS.length - 1 ? (
               <Button variant="primary" onClick={() => setStep((current) => current + 1)}>
-                Continue <ArrowRight className="h-4 w-4" />
+                {t('Continue')} <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
               <Button variant="primary" onClick={() => void finish()}>
-                <Check className="h-4 w-4" /> Start using LPMP3A
+                <Check className="h-4 w-4" /> {t('Start using LPMP3A')}
               </Button>
             )}
           </div>

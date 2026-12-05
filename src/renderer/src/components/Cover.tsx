@@ -3,6 +3,7 @@ import { Music2 } from 'lucide-react'
 import type { SongStatus } from '../../../shared/types'
 import { cn } from '../theme'
 import { Badge } from './ui'
+import { useI18n } from '../i18n'
 
 /** Cover thumbnail with a themed fallback when the image is missing. */
 export function Cover({
@@ -40,7 +41,8 @@ export function Cover({
 }
 
 export function StatusBadge({ status }: { status: SongStatus }): React.JSX.Element {
-  if (status === 'ready') return <Badge tone="good">Ready</Badge>
-  if (status === 'warning') return <Badge tone="warn">Check</Badge>
-  return <Badge tone="bad">Fix</Badge>
+  const { t } = useI18n()
+  if (status === 'ready') return <Badge tone="good">{t('Ready')}</Badge>
+  if (status === 'warning') return <Badge tone="warn">{t('Check')}</Badge>
+  return <Badge tone="bad">{t('Fix')}</Badge>
 }

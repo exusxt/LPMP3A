@@ -22,6 +22,7 @@ import type {
 } from '../../../shared/types'
 import { Badge, Button, Panel, ProgressBar, Spinner, Textarea } from '../components/ui'
 import { useToast } from '../components/toast'
+import { useI18n } from '../i18n'
 
 const STATUS_TONE: Record<DownloadJob['status'], 'neutral' | 'accent' | 'good' | 'warn' | 'bad'> = {
   queued: 'neutral',
@@ -61,6 +62,7 @@ export function DownloadsScreen({
   onPendingUrlHandled?: () => void
 }): React.JSX.Element {
   const toast = useToast()
+  const { t } = useI18n()
   const [url, setUrl] = useState('')
   const [probe, setProbe] = useState<ProbeResult | null>(null)
   const [selected, setSelected] = useState<Set<number>>(new Set())
@@ -84,7 +86,7 @@ export function DownloadsScreen({
       if (kind === 'ffmpeg') await window.api.engine.installFfmpeg()
       else await window.api.engine.installYtdlp()
     } catch (error) {
-      toast.push('error', 'Install failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Install failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setInstalling(null)
     }
@@ -100,7 +102,7 @@ export function DownloadsScreen({
       setProbe(result)
       setSelected(new Set(result.entries.map((entry) => entry.index)))
     } catch (error) {
-      toast.push('error', 'Could not read this link', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not read this link'), error instanceof Error ? error.message : String(error))
     } finally {
       setProbing(false)
     }
@@ -110,12 +112,12 @@ export function DownloadsScreen({
     if (!items.length) return
     try {
       const jobs = await window.api.downloads.enqueue(items)
-      if (jobs.length) toast.push('success', `Added ${jobs.length} download${jobs.length === 1 ? '' : 's'} to the queue`)
-      else toast.push('info', 'Those links are already queued or downloaded')
+      if (jobs.length) toast.push('success', t('Added {count} download(s) to the queue', { count: jobs.length }))
+      else toast.push('info', t('Those links are already queued or downloaded'))
       setProbe(null)
       setUrl('')
     } catch (error) {
-      toast.push('error', 'Could not start download', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not start download'), error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -152,10 +154,9 @@ export function DownloadsScreen({
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 text-lp-warn" />
             <div className="flex-1">
-              <p className="text-sm font-semibold">Downloads need the audio engine</p>
+              <p className="text-sm font-semibold">{t('Downloads need the audio engine')}</p>
               <p className="mt-1 text-xs text-lp-muted">
-                yt-dlp fetches the audio, ffmpeg converts it to MP3 and prepares the Leonida folder. Install
-                both to enable downloads.
+                {t('yt-dlp fetches the audio, ffmpeg converts it to MP3 and prepares the Leonida folder. Install both to enable downloads.')}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button
@@ -164,7 +165,7 @@ export function DownloadsScreen({
                   loading={installing === 'ffmpeg' || Boolean(engine?.ffmpeg.busy)}
                   onClick={() => void install('ffmpeg')}
                 >
-                  {engine?.ffmpeg.installed ? 'ffmpeg ready' : 'Install ffmpeg'}
+                  {t(engine?.ffmpeg.installed ? 'ffmpeg ready' : 'Install ffmpeg')}
                 </Button>
                 <Button
                   size="sm"
@@ -172,12 +173,12 @@ export function DownloadsScreen({
                   loading={installing === 'ytdlp' || Boolean(engine?.ytdlp.busy)}
                   onClick={() => void install('ytdlp')}
                 >
-                  {engine?.ytdlp.installed ? 'yt-dlp ready' : 'Install yt-dlp'}
+                  {t(engine?.ytdlp.installed ? 'yt-dlp ready' : 'Install yt-dlp')}
                 </Button>
               </div>
               {engineProgress ? (
                 <div className="mt-3">
-                  <p className="mb-1 text-[11px] text-lp-muted">{engineProgress.message}</p>
+                  <p className="mb-1 text-[11px] text-lp-muted">{t(engineProgress.message)}</p>
                   <ProgressBar value={engineProgress.percent} />
                 </div>
               ) : null}
@@ -189,12 +190,11 @@ export function DownloadsScreen({
       <Panel className="p-4">
         <div className="flex items-center gap-2">
           <Link2 className="h-4 w-4 text-lp-accent" />
-          <h2 className="text-sm font-semibold">Download from a link</h2>
+          <h2 className="text-sm font-semibold">{t('Download from a link')}</h2>
           <Badge tone="neutral">yt-dlp</Badge>
         </div>
         <p className="mt-1 text-xs text-lp-muted">
-          Paste a video or playlist URL. LPMP3A keeps the best audio, converts it to MP3 and imports it
-          directly into your library. Only download content you own or are allowed to use.
+          {t('Paste a video or playlist URL. LPMP3A keeps the best audio, converts it to MP3 and imports it directly into your library. Only download content you own or are allowed to use.')}
         </p>
         <div className="mt-3 flex flex-col gap-2 sm:flex-row">
           <Textarea
@@ -212,7 +212,7 @@ export function DownloadsScreen({
               disabled={!ready || !url.trim()}
               onClick={() => void checkLink()}
             >
-              <ListMusic className="h-4 w-4" /> Check link
+              <ListMusic className="h-4 w-4" /> {t('Check link')}
             </Button>
             <Button
               variant="outline"
@@ -222,7 +222,7 @@ export function DownloadsScreen({
                 void enqueue([{ url: url.trim(), title: undefined, artist: undefined }]).catch(() => undefined)
               }
             >
-              <DownloadCloud className="h-4 w-4" /> Quick add
+              <DownloadCloud className="h-4 w-4" /> {t('Quick add')}
             </Button>
           </div>
         </div>
@@ -239,16 +239,16 @@ export function DownloadsScreen({
               )}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{probe.title}</p>
-                <p className="truncate text-xs text-lp-muted">{probe.artist || 'Unknown artist'}</p>
+                <p className="truncate text-xs text-lp-muted">{probe.artist || t('Unknown artist')}</p>
                 <div className="mt-1 flex items-center gap-2">
                   {probe.playlistTitle ? (
-                    <Badge tone="accent">{probe.entries.length} tracks</Badge>
+                    <Badge tone="accent">{t('{count} tracks', { count: probe.entries.length })}</Badge>
                   ) : (
                     <Badge tone="neutral">{formatDuration(probe.durationSec)}</Badge>
                   )}
                 </div>
               </div>
-              <Button size="icon" variant="ghost" onClick={() => setProbe(null)} aria-label="Dismiss">
+              <Button size="icon" variant="ghost" onClick={() => setProbe(null)} aria-label={t('Dismiss')}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -256,17 +256,17 @@ export function DownloadsScreen({
             {probe.entries.length ? (
               <div className="mt-3">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs text-lp-muted">{selected.size} selected</span>
+                  <span className="text-xs text-lp-muted">{t('{count} selected', { count: selected.size })}</span>
                   <div className="flex gap-1">
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => setSelected(new Set(probe.entries.map((entry) => entry.index)))}
                     >
-                      Select all
+                      {t('Select all')}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-                      Clear
+                      {t('Clear')}
                     </Button>
                   </div>
                 </div>
@@ -308,7 +308,9 @@ export function DownloadsScreen({
                 onClick={() => void downloadProbe()}
               >
                 <DownloadCloud className="h-4 w-4" />
-                {probe.entries.length ? `Download ${selected.size} track(s)` : 'Add to queue'}
+                {probe.entries.length
+                  ? t('Download {count} track(s)', { count: selected.size })
+                  : t('Add to queue')}
               </Button>
             </div>
           </div>
@@ -318,14 +320,15 @@ export function DownloadsScreen({
       <Panel className="overflow-hidden">
         <div className="flex items-center justify-between border-b border-lp-border px-4 py-3">
           <div>
-            <h2 className="text-sm font-semibold">Queue</h2>
+            <h2 className="text-sm font-semibold">{t('Queue')}</h2>
             <p className="text-xs text-lp-muted">
-              {active.length ? `${active.length} active` : 'Nothing downloading'} · {downloads.length} total
+              {active.length ? t('{count} active', { count: active.length }) : t('Nothing downloading')} ·{' '}
+              {t('{count} total', { count: downloads.length })}
             </p>
           </div>
           {downloads.some((job) => ['done', 'error', 'canceled'].includes(job.status)) ? (
             <Button size="sm" variant="ghost" onClick={() => void window.api.downloads.clearFinished()}>
-              Clear finished
+              {t('Clear finished')}
             </Button>
           ) : null}
         </div>
@@ -333,9 +336,9 @@ export function DownloadsScreen({
         {!downloads.length ? (
           <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
             <DownloadCloud className="h-8 w-8 text-lp-muted" />
-            <p className="text-sm font-medium">The queue is empty</p>
+            <p className="text-sm font-medium">{t('The queue is empty')}</p>
             <p className="max-w-sm text-xs text-lp-muted">
-              Paste a link above and press “Check link” to preview a single track or a playlist.
+              {t('Paste a link above and press “Check link” to preview a single track or a playlist.')}
             </p>
           </div>
         ) : (
@@ -352,17 +355,17 @@ export function DownloadsScreen({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="min-w-0 flex-1 truncate text-sm font-medium">{job.title}</p>
-                    <Badge tone={STATUS_TONE[job.status]}>{STATUS_LABEL[job.status]}</Badge>
+                    <Badge tone={STATUS_TONE[job.status]}>{t(STATUS_LABEL[job.status])}</Badge>
                   </div>
                   <p className="truncate text-xs text-lp-muted">{job.artist}</p>
                   {['downloading', 'processing', 'queued'].includes(job.status) ? (
                     <div className="mt-2">
                       <ProgressBar value={job.progress} />
                       <div className="mt-1 flex items-center justify-between text-[11px] text-lp-muted">
-                        <span>{job.status === 'processing' ? 'Preparing library folder…' : `${job.progress}%`}</span>
+                        <span>{job.status === 'processing' ? t('Preparing library folder…') : `${job.progress}%`}</span>
                         <span>
                           {job.speed ?? ''}
-                          {job.eta ? ` · ETA ${job.eta}` : ''}
+                          {job.eta ? ` · ${t('ETA')} ${job.eta}` : ''}
                         </span>
                       </div>
                     </div>
@@ -373,32 +376,32 @@ export function DownloadsScreen({
                       onClick={onNavigateLibrary}
                       className="mt-1 inline-flex items-center gap-1 text-[11px] text-lp-good hover:underline"
                     >
-                      <CheckCircle2 className="h-3 w-3" /> View in library
+                      <CheckCircle2 className="h-3 w-3" /> {t('View in library')}
                     </button>
                   ) : null}
                 </div>
                 <div className="flex items-center gap-1">
                   {job.status === 'downloading' || job.status === 'queued' ? (
-                    <Button size="icon" variant="ghost" className="h-8 w-8" title="Pause" onClick={() => void window.api.downloads.pause(job.id)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" title={t('Pause')} onClick={() => void window.api.downloads.pause(job.id)}>
                       <Pause className="h-3.5 w-3.5" />
                     </Button>
                   ) : null}
                   {job.status === 'paused' ? (
-                    <Button size="icon" variant="ghost" className="h-8 w-8" title="Resume" onClick={() => void window.api.downloads.resume(job.id)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" title={t('Resume')} onClick={() => void window.api.downloads.resume(job.id)}>
                       <Play className="h-3.5 w-3.5" />
                     </Button>
                   ) : null}
                   {['downloading', 'processing', 'queued', 'probing', 'paused'].includes(job.status) ? (
-                    <Button size="icon" variant="ghost" className="h-8 w-8" title="Cancel" onClick={() => void window.api.downloads.cancel(job.id)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8" title={t('Cancel')} onClick={() => void window.api.downloads.cancel(job.id)}>
                       <X className="h-3.5 w-3.5" />
                     </Button>
                   ) : null}
                   {['error', 'canceled', 'done'].includes(job.status) ? (
                     <>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" title="Retry" onClick={() => void window.api.downloads.retry(job.id)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" title={t('Retry')} onClick={() => void window.api.downloads.retry(job.id)}>
                         <RotateCw className="h-3.5 w-3.5" />
                       </Button>
-                      <Button size="icon" variant="ghost" className="h-8 w-8" title="Remove" onClick={() => void window.api.downloads.remove(job.id)}>
+                      <Button size="icon" variant="ghost" className="h-8 w-8" title={t('Remove')} onClick={() => void window.api.downloads.remove(job.id)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </>
@@ -412,7 +415,7 @@ export function DownloadsScreen({
 
       {probing ? (
         <div className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lp-border bg-lp-panel px-4 py-2 text-xs shadow-xl">
-          <Spinner className="h-3.5 w-3.5" /> Reading link metadata…
+          <Spinner className="h-3.5 w-3.5" /> {t('Reading link metadata…')}
         </div>
       ) : null}
     </div>

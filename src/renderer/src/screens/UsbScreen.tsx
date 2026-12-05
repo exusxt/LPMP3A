@@ -5,6 +5,7 @@ import { Badge, Button, Checkbox, Panel, ProgressBar } from '../components/ui'
 import { Cover } from '../components/Cover'
 import { useToast } from '../components/toast'
 import { formatBytes } from '../theme'
+import { useI18n } from '../i18n'
 
 export function UsbScreen({
   library,
@@ -14,6 +15,7 @@ export function UsbScreen({
   settings: AppSettings | null
 }): React.JSX.Element {
   const toast = useToast()
+  const { t } = useI18n()
   const [driveRoot, setDriveRoot] = useState('')
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [transfer, setTransfer] = useState<UsbExportState | null>(null)
@@ -50,7 +52,7 @@ export function UsbScreen({
       const path = await window.api.app.pickUsbRoot()
       if (path) setDriveRoot(path)
     } catch (error) {
-      toast.push('error', 'Could not select the USB drive', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not select the USB drive'), error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -59,11 +61,12 @@ export function UsbScreen({
     try {
       const result = await window.api.usb.prepare(Array.from(selectedIds), driveRoot)
       setTransfer(await window.api.usb.transfer())
-      if (result.ok) toast.push('success', result.message)
-      else toast.push('warn', 'USB preparation finished with issues', result.message)
+      const message = usbSummary(result.copied, result.skipped, result.failed, result.message.endsWith('cancelled'), t)
+      if (result.ok) toast.push('success', message)
+      else toast.push('warn', t('USB preparation finished with issues'), message)
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      toast.push('error', 'Could not prepare the USB drive', message)
+      toast.push('error', t('Could not prepare the USB drive'), message)
     }
   }
 
@@ -85,10 +88,11 @@ export function UsbScreen({
               <Usb className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold">Prepare a USB drive</h2>
+              <h2 className="text-sm font-semibold">{t('Prepare a USB drive')}</h2>
               <p className="mt-1 max-w-2xl text-xs text-lp-muted">
-                Copy ready songs in Leonida Player format to the USB drive. The app creates
-                <code className="mx-1">data\leonida\player</code> and never formats the drive or deletes files.
+                {t('Copy ready songs in Leonida Player format to the USB drive. The app creates')}
+                <code className="mx-1">data\leonida\player</code>{' '}
+                {t('and never formats the drive or deletes files.')}
               </p>
             </div>
           </div>
@@ -99,30 +103,30 @@ export function UsbScreen({
             onClick={() => void prepare()}
           >
             <HardDrive className="h-4 w-4" />
-            Prepare USB · {selectedIds.size}
+            {t('Prepare USB · {count}', { count: selectedIds.size })}
           </Button>
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <Button variant="outline" disabled={active} onClick={() => void chooseDrive()}>
             <HardDrive className="h-4 w-4" />
-            {driveRoot ? 'Choose another drive' : 'Choose USB drive'}
+            {t(driveRoot ? 'Choose another drive' : 'Choose USB drive')}
           </Button>
-          {driveRoot ? <Badge tone="good">Drive selected</Badge> : <Badge tone="neutral">No drive selected</Badge>}
-          {invalidCount ? <Badge tone="warn">{invalidCount} invalid song(s) excluded</Badge> : null}
+          {driveRoot ? <Badge tone="good">{t('Drive selected')}</Badge> : <Badge tone="neutral">{t('No drive selected')}</Badge>}
+          {invalidCount ? <Badge tone="warn">{t('{count} invalid song(s) excluded', { count: invalidCount })}</Badge> : null}
         </div>
 
         {targetPath ? (
           <div className="mt-3 rounded-xl border border-lp-border bg-lp-deep/40 px-3 py-2 text-xs">
-            <span className="text-lp-muted">Destination: </span>
+            <span className="text-lp-muted">{t('Destination: ')}</span>
             <code className="break-all text-lp-text">{targetPath}</code>
           </div>
         ) : null}
         <p className="mt-3 text-xs text-lp-muted">
-          Existing song folders are skipped, not overwritten.{' '}
+          {t('Existing song folders are skipped, not overwritten')}{' '}
           {settings?.ftp.safeFileNames
-            ? 'PS5-safe ASCII folder names are enabled in PS5 settings.'
-            : 'Folder names match your local library.'}
+            ? t('PS5-safe ASCII folder names are enabled in PS5 settings.')
+            : t('Folder names match your local library.')}
         </p>
       </Panel>
 
@@ -138,17 +142,22 @@ export function UsbScreen({
                 <CheckCircle2 className="h-4 w-4 text-lp-good" />
               )}
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{transfer.message}</p>
+                <p className="truncate text-sm font-medium">
+                  {transfer.active
+                    ? t(transfer.message ?? '')
+                    : usbSummary(transfer.copied, transfer.skipped, transfer.failed, transfer.message?.endsWith('cancelled') ?? false, t)}
+                </p>
                 <p className="text-[11px] text-lp-muted">
                   {transfer.item ? `${transfer.item} · ` : ''}
-                  {transfer.current}/{transfer.total} · {transfer.copied} copied · {transfer.skipped} skipped
+                  {transfer.current}/{transfer.total} · {t('{count} copied', { count: transfer.copied })} ·{' '}
+                  {t('{count} skipped', { count: transfer.skipped })}
                 </p>
-                {transfer.error ? <p className="text-[11px] text-lp-bad">{transfer.error}</p> : null}
+                {transfer.error ?                 <p className="text-[11px] text-lp-bad">{t(transfer.error)}</p> : null}
               </div>
             </div>
             {transfer.active ? (
               <Button size="sm" variant="ghost" onClick={() => void window.api.usb.cancel()}>
-                Cancel
+                {t('Cancel')}
               </Button>
             ) : null}
           </div>
@@ -159,10 +168,10 @@ export function UsbScreen({
       <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-lp-border px-4 py-3">
           <div>
-            <h3 className="text-sm font-semibold">Songs to prepare</h3>
+            <h3 className="text-sm font-semibold">{t('Songs to prepare')}</h3>
             <p className="text-xs text-lp-muted">
-              {selectedIds.size} selected · {readySongs.length} ready
-              {library?.scanning ? ' · scanning library…' : ''}
+              {t('{selected} selected · {ready} ready', { selected: selectedIds.size, ready: readySongs.length })}
+              {library?.scanning ? ` · ${t('Scanning library…')}` : ''}
             </p>
           </div>
           <div className="flex gap-2">
@@ -172,7 +181,7 @@ export function UsbScreen({
               disabled={active || !readySongs.length}
               onClick={() => setSelectedIds(new Set(readySongs.map((song) => song.id)))}
             >
-              Select all
+              {t('Select all')}
             </Button>
             <Button
               size="sm"
@@ -180,21 +189,21 @@ export function UsbScreen({
               disabled={active || !selectedIds.size}
               onClick={() => setSelectedIds(new Set())}
             >
-              Clear
+              {t('Clear')}
             </Button>
           </div>
         </div>
 
         {!readySongs.length ? (
           <div className="px-4 py-12 text-center text-sm text-lp-muted">
-            Add ready songs to your local library before preparing a USB drive.
+            {t('Add ready songs to your local library before preparing a USB drive.')}
           </div>
         ) : (
           <div className="divide-y divide-lp-border/60">
             {readySongs.map((song) => (
               <div key={song.id} className="flex items-center gap-3 px-4 py-2.5">
                 <Checkbox
-                  label={<span className="sr-only">Select {song.title} for USB preparation</span>}
+                  label={<span className="sr-only">{t('Select {title} for USB preparation', { title: song.title })}</span>}
                   checked={selectedIds.has(song.id)}
                   disabled={active}
                   onChange={() => toggleSong(song.id)}
@@ -213,4 +222,19 @@ export function UsbScreen({
       </Panel>
     </div>
   )
+}
+
+function usbSummary(
+  copied: number,
+  skipped: number,
+  failed: number,
+  canceled: boolean,
+  t: (key: string, values?: Record<string, string | number>) => string
+): string {
+  const parts: string[] = []
+  if (copied) parts.push(t('Prepared {count} song(s)', { count: copied }))
+  if (skipped) parts.push(t('Skipped {count} existing song folder(s)', { count: skipped }))
+  if (failed) parts.push(t('{count} failed', { count: failed }))
+  if (canceled) parts.push(t('cancelled'))
+  return parts.join('; ') || t('No songs copied')
 }

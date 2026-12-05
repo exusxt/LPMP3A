@@ -32,6 +32,7 @@ import {
 import { Badge, Button, Checkbox, Field, Input, Panel, ProgressBar, Select } from '../components/ui'
 import { useToast } from '../components/toast'
 import { THEMES, THEME_IDS, applyTheme, cn } from '../theme'
+import { useI18n } from '../i18n'
 
 export function SettingsScreen({
   settings,
@@ -55,6 +56,7 @@ export function SettingsScreen({
   onRestartOnboarding: () => void
 }): React.JSX.Element {
   const toast = useToast()
+  const { t, language, languages } = useI18n()
   const [busy, setBusy] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
 
@@ -67,7 +69,7 @@ export function SettingsScreen({
       await window.api.settings.update(updatePatch)
       onSettingsChanged()
     } catch (error) {
-      toast.push('error', 'Could not save settings', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not save settings'), error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -75,7 +77,7 @@ export function SettingsScreen({
     const folder = await window.api.app.pickFolder()
     if (!folder) return
     await patch({ libraryDir: folder })
-    toast.push('success', 'Library folder changed', 'Your existing files stay where they are.')
+    toast.push('success', t('Library folder changed'), t('Your existing files stay where they are.'))
   }
 
   const install = async (kind: 'ffmpeg' | 'ytdlp'): Promise<void> => {
@@ -83,9 +85,9 @@ export function SettingsScreen({
     try {
       if (kind === 'ffmpeg') await window.api.engine.installFfmpeg()
       else await window.api.engine.installYtdlp()
-      toast.push('success', kind === 'ffmpeg' ? 'ffmpeg installed' : 'yt-dlp installed')
+      toast.push('success', t(kind === 'ffmpeg' ? 'ffmpeg installed' : 'yt-dlp installed'))
     } catch (error) {
-      toast.push('error', 'Install failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Install failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -95,9 +97,10 @@ export function SettingsScreen({
     setChecking(true)
     try {
       const next = await window.api.updater.check()
-      if (next.status === 'available') toast.push('success', `Version ${next.version ?? ''} is available`)
-      else if (next.status === 'up-to-date') toast.push('info', 'You are on the latest version')
-      else if (next.status === 'error') toast.push('warn', 'Could not check for updates', next.error)
+      if (next.status === 'available')
+        toast.push('success', t('Version {version} is available', { version: next.version ?? '' }))
+      else if (next.status === 'up-to-date') toast.push('info', t('You are on the latest version'))
+      else if (next.status === 'error') toast.push('warn', t('Could not check for updates'), next.error)
     } finally {
       setChecking(false)
     }
@@ -107,7 +110,7 @@ export function SettingsScreen({
     try {
       await window.api.updater.download()
     } catch (error) {
-      toast.push('error', 'Update download failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Update download failed'), error instanceof Error ? error.message : String(error))
     }
   }
 
@@ -119,8 +122,8 @@ export function SettingsScreen({
         <div className="flex items-center gap-2">
           <Palette className="h-4 w-4 text-lp-accent" />
           <div>
-            <h2 className="text-sm font-semibold">Appearance</h2>
-            <p className="text-xs text-lp-muted">Pick the look that suits your living room setup.</p>
+            <h2 className="text-sm font-semibold">{t('Appearance')}</h2>
+            <p className="text-xs text-lp-muted">{t('Pick the look that suits your living room setup.')}</p>
           </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
@@ -157,6 +160,18 @@ export function SettingsScreen({
             )
           })}
         </div>
+        <Field label={t('Language')} hint={t('Choose the language used throughout LPMP3A.')}>
+          <Select
+            value={language}
+            onChange={(event) => void patch({ language: event.target.value })}
+          >
+            {languages.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -164,19 +179,19 @@ export function SettingsScreen({
           <div className="flex items-center gap-2">
             <HardDriveDownload className="h-4 w-4 text-lp-accent" />
             <div>
-              <h2 className="text-sm font-semibold">Library</h2>
+              <h2 className="text-sm font-semibold">{t('Library')}</h2>
               <p className="text-xs text-lp-muted">
-                {libraryCount} song{libraryCount === 1 ? '' : 's'} · {formatBytes(libraryBytes)} prepared
+                {t('{count} song(s) · {size} prepared', { count: libraryCount, size: formatBytes(libraryBytes) })}
               </p>
             </div>
           </div>
 
           <div className="mt-4 space-y-3">
-            <Field label="Library folder">
+            <Field label={t('Library folder')}>
               <div className="flex items-center gap-2">
                 <Input value={settings?.libraryDir ?? ''} readOnly className="flex-1" />
                 <Button variant="subtle" onClick={() => void changeLibrary()}>
-                  <FolderOpen className="h-4 w-4" /> Change
+                  <FolderOpen className="h-4 w-4" /> {t('Change')}
                 </Button>
               </div>
             </Field>
@@ -188,11 +203,11 @@ export function SettingsScreen({
                 if (dir) void window.api.app.openPath(dir)
               }}
             >
-              <ExternalLink className="h-3.5 w-3.5" /> Open library folder
+              <ExternalLink className="h-3.5 w-3.5" /> {t('Open library folder')}
             </Button>
             <Field
-              label="MP3 quality"
-              hint="Higher is better. LPMP3A automatically lowers the bitrate for very long tracks so the file stays under 64 MB."
+              label={t('MP3 quality')}
+              hint={t('Higher is better. LPMP3A automatically lowers the bitrate for very long tracks so the file stays under 64 MB.')}
             >
               <Select
                 value={String(settings?.mp3Bitrate ?? 320)}
@@ -200,19 +215,18 @@ export function SettingsScreen({
               >
                 {MP3_BITRATES.map((bitrate) => (
                   <option key={bitrate} value={bitrate}>
-                    {bitrate} kbps{bitrate === 320 ? ' (recommended)' : ''}
+                    {bitrate} kbps{bitrate === 320 ? ` (${t('recommended')})` : ''}
                   </option>
                 ))}
               </Select>
             </Field>
             <Checkbox
-              label="Look up missing cover art online (iTunes / Deezer)"
+              label={t('Look up missing cover art online (iTunes / Deezer)')}
               checked={settings?.autoCoverLookup ?? true}
               onChange={(checked) => void patch({ autoCoverLookup: checked })}
             />
             <p className="text-[11px] text-lp-muted">
-              Album art is embedded first, then the source thumbnail, then an online match. A themed cover is
-              generated when nothing is found.
+              {t('Album art is embedded first, then the source thumbnail, then an online match. A themed cover is generated when nothing is found.')}
             </p>
           </div>
         </Panel>
@@ -222,16 +236,16 @@ export function SettingsScreen({
             <div className="flex items-center gap-2">
               <Wrench className="h-4 w-4 text-lp-accent" />
               <div>
-                <h2 className="text-sm font-semibold">Audio engine</h2>
-                <p className="text-xs text-lp-muted">Managed tools — no Python or PATH setup required.</p>
+                <h2 className="text-sm font-semibold">{t('Audio engine')}</h2>
+                <p className="text-xs text-lp-muted">{t('Managed tools — no Python or PATH setup required.')}</p>
               </div>
             </div>
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => void window.api.engine.refresh().then(() => toast.push('info', 'Engine status refreshed'))}
+              onClick={() => void window.api.engine.refresh().then(() => toast.push('info', t('Engine status refreshed')))}
             >
-              <RefreshCw className="h-3.5 w-3.5" /> Refresh
+              <RefreshCw className="h-3.5 w-3.5" /> {t('Refresh')}
             </Button>
           </div>
 
@@ -259,7 +273,7 @@ export function SettingsScreen({
           {engineProgress ? (
             <div className="mt-3 rounded-xl border border-lp-border bg-lp-panel2/60 p-3">
               <div className="mb-1 flex items-center justify-between text-[11px] text-lp-muted">
-                <span>{engineProgress.message}</span>
+                <span>{t(engineProgress.message)}</span>
                 <span>{engineProgress.percent}%</span>
               </div>
               <ProgressBar value={engineProgress.percent} />
@@ -269,8 +283,8 @@ export function SettingsScreen({
           <div className="mt-3 flex items-start gap-2 rounded-xl border border-lp-border bg-lp-panel2/40 p-3 text-[11px] text-lp-muted">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              Binaries are stored in <code>{info?.engineDir ?? '%APPDATA%\\LPMP3A\\engine'}</code>. Nothing is installed system
-              wide, and uninstalling LPMP3A removes them with the app data.
+              {t('Binaries are stored in')} <code>{info?.engineDir ?? '%APPDATA%\\LPMP3A\\engine'}</code>
+              {t('. Nothing is installed system wide, and uninstalling LPMP3A removes them with the app data.')}
             </span>
           </div>
         </Panel>
@@ -281,14 +295,14 @@ export function SettingsScreen({
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-lp-accent" />
             <div>
-              <h2 className="text-sm font-semibold">Updates</h2>
-              <p className="text-xs text-lp-muted">Current version {info?.version ?? '0.1.0'}</p>
+              <h2 className="text-sm font-semibold">{t('Updates')}</h2>
+              <p className="text-xs text-lp-muted">{t('Current version {version}', { version: info?.version ?? '0.1.0' })}</p>
             </div>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" loading={checking} onClick={() => void checkForUpdates()}>
-              <RefreshCw className="h-3.5 w-3.5" /> Check for updates
+            <RefreshCw className="h-3.5 w-3.5" /> {t('Check for updates')}
             </Button>
             {update?.status === 'available' ? (
               update.portable ? (
@@ -300,17 +314,17 @@ export function SettingsScreen({
                     void window.api.app.openExternal(url)
                   }}
                 >
-                  <ExternalLink className="h-3.5 w-3.5" /> Open releases
+                  <ExternalLink className="h-3.5 w-3.5" /> {t('Open releases')}
                 </Button>
               ) : (
                 <Button size="sm" variant="primary" onClick={() => void downloadUpdate()}>
-                  <DownloadCloud className="h-3.5 w-3.5" /> Download {update.version}
+                  <DownloadCloud className="h-3.5 w-3.5" /> {t('Download {version}', { version: update.version ?? '' })}
                 </Button>
               )
             ) : null}
             {update?.status === 'downloaded' ? (
               <Button size="sm" variant="good" onClick={() => window.api.updater.install()}>
-                <RotateCcw className="h-3.5 w-3.5" /> Restart & install
+              <RotateCcw className="h-3.5 w-3.5" /> {t('Restart & install')}
               </Button>
             ) : null}
             <Badge
@@ -322,21 +336,21 @@ export function SettingsScreen({
                     : 'neutral'
               }
             >
-              {updateLabel(update)}
+              {updateLabel(update, t)}
             </Badge>
           </div>
 
           {update?.status === 'downloading' ? (
             <div className="mt-3">
               <ProgressBar value={update.percent ?? 0} />
-              <p className="mt-1 text-[11px] text-lp-muted">Downloading update… {update.percent ?? 0}%</p>
+              <p className="mt-1 text-[11px] text-lp-muted">{t('Downloading update… {percent}%', { percent: update.percent ?? 0 })}</p>
             </div>
           ) : null}
           {update?.error ? <p className="mt-2 text-xs text-lp-bad">{update.error}</p> : null}
           <p className="mt-3 text-[11px] text-lp-muted">
             {update?.portable
-              ? 'This is the portable build, so updates are downloaded manually from GitHub. Your library is never touched.'
-              : 'Installed builds update silently. Your music folder and settings are kept.'}
+              ? t('This is the portable build, so updates are downloaded manually from GitHub. Your library is never touched.')
+              : t('Installed builds update silently. Your music folder and settings are kept.')}
           </p>
         </Panel>
 
@@ -344,8 +358,8 @@ export function SettingsScreen({
           <div className="flex items-center gap-2">
             <MonitorCog className="h-4 w-4 text-lp-accent" />
             <div>
-              <h2 className="text-sm font-semibold">Diagnostics & setup</h2>
-              <p className="text-xs text-lp-muted">Helpful when something does not behave as expected.</p>
+              <h2 className="text-sm font-semibold">{t('Diagnostics & setup')}</h2>
+              <p className="text-xs text-lp-muted">{t('Helpful when something does not behave as expected.')}</p>
             </div>
           </div>
 
@@ -357,26 +371,25 @@ export function SettingsScreen({
                 if (info?.logsDir) void window.api.app.openPath(info.logsDir)
               }}
             >
-              <FileText className="h-3.5 w-3.5" /> Open log folder
+              <FileText className="h-3.5 w-3.5" /> {t('Open log folder')}
             </Button>
             <Button size="sm" variant="outline" onClick={onRestartOnboarding}>
-              <RotateCcw className="h-3.5 w-3.5" /> Run setup wizard
+              <RotateCcw className="h-3.5 w-3.5" /> {t('Run setup wizard')}
             </Button>
           </div>
 
           <dl className="mt-4 space-y-2 text-xs">
-            <Row label="Version" value={info?.version ?? '0.1.0'} />
-            <Row label="Platform" value={info ? `${info.platform}${info.portable ? ' · portable' : ''}` : 'win32'} />
-            <Row label="Installed build" value={info ? (info.isPackaged ? 'Yes' : 'Development') : 'Development'} />
-            <Row label="Settings file" value="%APPDATA%\\LPMP3A\\settings.json" />
-            <Row label="Log file" value="%APPDATA%\\LPMP3A\\logs\\lpmp3a.log" />
+            <Row label={t('Version')} value={info?.version ?? '0.1.0'} />
+            <Row label={t('Platform')} value={info ? `${info.platform}${info.portable ? ` · ${t('portable')}` : ''}` : 'win32'} />
+            <Row label={t('Installed build')} value={info ? (info.isPackaged ? t('Yes') : t('Development')) : t('Development')} />
+            <Row label={t('Settings file')} value="%APPDATA%\\LPMP3A\\settings.json" />
+            <Row label={t('Log file')} value="%APPDATA%\\LPMP3A\\logs\\lpmp3a.log" />
           </dl>
 
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-lp-border bg-lp-panel2/40 p-3 text-[11px] text-lp-muted">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
-              LPMP3A is an unofficial companion for Leonida Player. Download only music you own or have the
-              right to use. Your PS5 password never leaves this PC.
+              {t('LPMP3A is an unofficial companion for Leonida Player. Download only music you own or have the right to use. Your PS5 password never leaves this PC.')}
             </span>
           </div>
         </Panel>
@@ -385,23 +398,23 @@ export function SettingsScreen({
   )
 }
 
-function updateLabel(update: UpdateState | null): string {
-  if (!update) return 'Not checked'
+function updateLabel(update: UpdateState | null, t: (key: string) => string): string {
+  if (!update) return t('Not checked')
   switch (update.status) {
     case 'checking':
-      return 'Checking…'
+      return t('Checking…')
     case 'available':
-      return `Update ${update.version ?? ''} available`
+      return t('Update {version} available').replace('{version}', update.version ?? '')
     case 'downloading':
-      return 'Downloading'
+      return t('Downloading')
     case 'downloaded':
-      return 'Ready to install'
+      return t('Ready to install')
     case 'up-to-date':
-      return 'Up to date'
+      return t('Up to date')
     case 'error':
-      return 'Update check failed'
+      return t('Update check failed')
     default:
-      return 'Not checked'
+      return t('Not checked')
   }
 }
 
@@ -422,20 +435,21 @@ function EngineRow({
   error: string | null | undefined
   onInstall: () => void
 }): React.JSX.Element {
+  const { t } = useI18n()
   return (
     <div className="rounded-xl border border-lp-border bg-lp-panel2/50 p-3">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{name}</p>
-          <p className="text-[11px] text-lp-muted">{description}</p>
+          <p className="text-[11px] text-lp-muted">{t(description)}</p>
         </div>
         {installed ? (
           <Badge tone="good">
-            <CheckCircle2 className="h-3 w-3" /> {version ? `v${version}`.slice(0, 24) : 'Installed'}
+            <CheckCircle2 className="h-3 w-3" /> {version ? `v${version}`.slice(0, 24) : t('Installed')}
           </Badge>
         ) : (
           <Button size="sm" variant="primary" loading={busy} onClick={onInstall}>
-            {busy ? 'Installing…' : 'Install'}
+            {t(busy ? 'Installing…' : 'Install')}
           </Button>
         )}
       </div>

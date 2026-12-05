@@ -91,6 +91,12 @@ function asBitrate(value: unknown, fallback: Mp3Bitrate): Mp3Bitrate {
   return MP3_BITRATES.includes(n as Mp3Bitrate) ? (n as Mp3Bitrate) : fallback
 }
 
+function asLanguage(value: unknown): string {
+  return typeof value === 'string' && /^[a-z]{2}(?:-[A-Za-z0-9]{2,8})*$/.test(value)
+    ? value
+    : 'en'
+}
+
 export class SettingsService {
   private readonly file: string
   private data: AppSettings
@@ -118,7 +124,7 @@ export class SettingsService {
           ? (stored.theme as ThemeId)
           : defaults.theme,
         onboarded: Boolean(stored.onboarded),
-        language: 'en',
+        language: asLanguage(stored.language),
         ftp: {
           host: typeof ftp.host === 'string' ? ftp.host : '',
           port:
@@ -158,7 +164,7 @@ export class SettingsService {
     const next: AppSettings = {
       ...this.data,
       ...patch,
-      language: 'en',
+      language: asLanguage(patch.language ?? this.data.language),
       mp3Bitrate: asBitrate(patch.mp3Bitrate ?? this.data.mp3Bitrate, this.data.mp3Bitrate),
       ftp: patch.ftp ? { ...this.data.ftp, ...patch.ftp } : this.data.ftp
     }
@@ -189,7 +195,7 @@ export class SettingsService {
       mp3Bitrate: this.data.mp3Bitrate,
       autoCoverLookup: this.data.autoCoverLookup,
       theme: this.data.theme,
-      language: 'en',
+      language: this.data.language,
       onboarded: this.data.onboarded,
       ftp
     }
