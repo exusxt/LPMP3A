@@ -5,6 +5,19 @@ All notable changes to LPMP3A.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.1.0] - 2026-12-05
+
+### Added
+
+- Add German language support and automatic locale discovery
+- Document how to contribute additional translations
+
+### Changed
+
+- Publish hyphenated version tags as GitHub pre-releases
+
+[Compare v1.0.0...v1.1.0](https://github.com/exusxt/LPMP3A/compare/v1.0.0...v1.1.0)
+
 ## [v1.1.0-beta.1] - 2026-12-05
 
 ### Added
