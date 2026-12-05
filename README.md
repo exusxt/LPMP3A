@@ -1,7 +1,7 @@
 # LPMP3A
 
-[![VirusTotal: portable scan](https://img.shields.io/badge/VirusTotal-Portable%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/url/476e5156e198e35d21f6c009c59d8bb39811f7d022ce571637da399636512c03?nocache=1)
-[![VirusTotal: setup scan](https://img.shields.io/badge/VirusTotal-Setup%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/url/b8bca949b0666c85db6cd9044f10ca3b0ea571de3aa0e5a1c53ebcd8c7b79e97?nocache=1)
+[![VirusTotal: portable scan](https://img.shields.io/badge/VirusTotal-Portable%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/url/f368b455a6e38b00feafd15dc9d9da0872503079381f7c65f4bee6d92cb2e163?nocache=1)
+[![VirusTotal: setup scan](https://img.shields.io/badge/VirusTotal-Setup%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/url/ad176e97f2e2b39f070b044b35e1dcc56dd1250cd17e6db28a8f071b36bfb945?nocache=1)
 
 **Leonida Player MP3 Assistant** — prepare, manage and deploy your music library for Leonida Player mod on PlayStation 5.
 
