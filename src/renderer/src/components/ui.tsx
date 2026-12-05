@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
+import { createPortal } from 'react-dom'
 import { Loader2, X } from 'lucide-react'
 import { cn } from '../theme'
 import { useI18n } from '../i18n'
@@ -130,7 +131,7 @@ export function ContextMenu({
     items[nextIndex]?.focus()
   }
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -162,7 +163,8 @@ export function ContextMenu({
           {action.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body
   )
 }
 
