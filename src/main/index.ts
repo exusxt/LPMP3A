@@ -3,7 +3,7 @@
  * wiring that turns service events into renderer notifications.
  */
 
-import { app, BrowserWindow, dialog, ipcMain, Menu, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, shell } from 'electron'
 import { join } from 'node:path'
 import { AUDIO_EXTENSIONS } from '../shared/limits'
 import type {
@@ -127,6 +127,10 @@ function registerWindowIpc(): void {
   })
   ipcMain.handle('app:open-external', async (_event, url: string) => {
     if (typeof url === 'string' && /^https?:\/\//i.test(url)) await shell.openExternal(url)
+  })
+  ipcMain.handle('app:clipboard-read', () => clipboard.readText())
+  ipcMain.handle('app:clipboard-write', (_event, text: string) => {
+    if (typeof text === 'string') clipboard.writeText(text)
   })
   ipcMain.handle('app:pick-folder', async () => {
     if (!mainWindow) return null

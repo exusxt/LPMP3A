@@ -1,15 +1,18 @@
 /** Download queue: probe a link, pick playlist tracks, then follow progress. */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardPaste,
+  Copy,
   DownloadCloud,
   Link2,
   ListMusic,
   Pause,
   Play,
   RotateCw,
+  Scissors,
   Trash2,
   X
 } from 'lucide-react'
@@ -20,7 +23,7 @@ import type {
   EngineStatus,
   ProbeResult
 } from '../../../shared/types'
-import { Badge, Button, Panel, ProgressBar, Spinner, Textarea } from '../components/ui'
+import { Badge, Button, ContextMenu, Panel, ProgressBar, Spinner, Textarea, type ContextMenuAction } from '../components/ui'
 import { useToast } from '../components/toast'
 import { useI18n } from '../i18n'
 
@@ -68,6 +71,8 @@ export function DownloadsScreen({
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [probing, setProbing] = useState(false)
   const [installing, setInstalling] = useState<string | null>(null)
+  const [linkMenu, setLinkMenu] = useState<{ x: number; y: number; selectionStart: number; selectionEnd: number } | null>(null)
+  const linkInputRef = useRef<HTMLTextAreaElement | null>(null)
 
   useEffect(() => {
     if (!pendingUrl) return
@@ -147,6 +152,101 @@ export function DownloadsScreen({
     await enqueue(items)
   }
 
+  const showLinkContextMenu = (event: React.MouseEvent<HTMLTextAreaElement>): void => {
+    event.preventDefault()
+    linkInputRef.current = event.currentTarget
+    const bounds = event.currentTarget.getBoundingClientRect()
+    setLinkMenu({
+      x: event.clientX || bounds.left + bounds.width / 2,
+      y: event.clientY || bounds.top + bounds.height / 2,
+      selectionStart: event.currentTarget.selectionStart,
+      selectionEnd: event.currentTarget.selectionEnd
+    })
+  }
+
+  const pasteLink = async (): Promise<void> => {
+    const input = linkInputRef.current
+    if (!input || !linkMenu) return
+    try {
+      const clipboardText = await window.api.app.readClipboardText()
+      if (!clipboardText) {
+        toast.push('info', t('Clipboard is empty'))
+        return
+      }
+      const nextUrl =
+        url.slice(0, linkMenu.selectionStart) + clipboardText + url.slice(linkMenu.selectionEnd)
+      const cursor = linkMenu.selectionStart + clipboardText.length
+      setUrl(nextUrl)
+      setProbe(null)
+      requestAnimationFrame(() => {
+        input.focus()
+        input.setSelectionRange(cursor, cursor)
+      })
+    } catch (error) {
+      toast.push('error', t('Could not access clipboard'), error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const copyLinkSelection = async (cut: boolean): Promise<void> => {
+    if (!linkMenu) return
+    const { selectionStart, selectionEnd } = linkMenu
+    if (selectionStart === selectionEnd) return
+    try {
+      await window.api.app.writeClipboardText(url.slice(selectionStart, selectionEnd))
+      if (cut) {
+        const nextUrl = url.slice(0, selectionStart) + url.slice(selectionEnd)
+        setUrl(nextUrl)
+        setProbe(null)
+        requestAnimationFrame(() => {
+          linkInputRef.current?.focus()
+          linkInputRef.current?.setSelectionRange(selectionStart, selectionStart)
+        })
+      }
+    } catch (error) {
+      toast.push('error', t('Could not access clipboard'), error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const linkContextActions: ContextMenuAction[] = linkMenu
+    ? [
+        {
+          label: t('Paste'),
+          icon: <ClipboardPaste className="h-4 w-4" />,
+          onSelect: () => void pasteLink()
+        },
+        {
+          label: t('Cut'),
+          icon: <Scissors className="h-4 w-4" />,
+          disabled: linkMenu.selectionStart === linkMenu.selectionEnd,
+          onSelect: () => void copyLinkSelection(true)
+        },
+        {
+          label: t('Copy'),
+          icon: <Copy className="h-4 w-4" />,
+          disabled: linkMenu.selectionStart === linkMenu.selectionEnd,
+          onSelect: () => void copyLinkSelection(false)
+        },
+        {
+          label: t('Select all'),
+          icon: <CheckCircle2 className="h-4 w-4" />,
+          onSelect: () => linkInputRef.current?.select()
+        },
+        {
+          label: t('Check link'),
+          icon: <ListMusic className="h-4 w-4" />,
+          dividerBefore: true,
+          disabled: !url.trim() || !ready || probing,
+          onSelect: () => void checkLink()
+        },
+        {
+          label: t('Quick add'),
+          icon: <DownloadCloud className="h-4 w-4" />,
+          disabled: !url.trim() || !ready,
+          onSelect: () => void enqueue([{ url: url.trim() }])
+        }
+      ]
+    : []
+
   return (
     <div className="animate-fade-in space-y-4">
       {!ready ? (
@@ -201,6 +301,7 @@ export function DownloadsScreen({
             rows={2}
             value={url}
             onChange={(event) => setUrl(event.target.value)}
+            onContextMenu={showLinkContextMenu}
             placeholder="https://www.youtube.com/watch?v=…"
             className="flex-1"
           />
@@ -417,6 +518,15 @@ export function DownloadsScreen({
         <div className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lp-border bg-lp-panel px-4 py-2 text-xs shadow-xl">
           <Spinner className="h-3.5 w-3.5" /> {t('Reading link metadata…')}
         </div>
+      ) : null}
+      {linkMenu ? (
+        <ContextMenu
+          x={linkMenu.x}
+          y={linkMenu.y}
+          label={t('Link actions')}
+          actions={linkContextActions}
+          onClose={() => setLinkMenu(null)}
+        />
       ) : null}
     </div>
   )

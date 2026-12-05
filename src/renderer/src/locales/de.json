@@ -406,6 +406,16 @@
     "download": "Download",
     "delete": "Löschen",
     "test": "Test",
-    "transfer": "Übertragung"
+    "transfer": "Übertragung",
+    "Song actions": "Song-Aktionen",
+    "Edit details": "Details bearbeiten",
+    "Deselect song": "Song abwählen",
+    "Select song": "Song auswählen",
+    "Paste": "Einfügen",
+    "Cut": "Ausschneiden",
+    "Copy": "Kopieren",
+    "Clipboard is empty": "Zwischenablage ist leer",
+    "Could not access clipboard": "Kein Zugriff auf die Zwischenablage",
+    "Link actions": "Link-Aktionen"
   }
 }

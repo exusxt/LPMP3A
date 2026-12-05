@@ -23,6 +23,8 @@ const invoke = (channel: string, ...args: unknown[]): Promise<any> =>
 const api: LpApi = {
   app: {
     info: () => invoke('app:info'),
+    readClipboardText: () => invoke('app:clipboard-read'),
+    writeClipboardText: (text) => invoke('app:clipboard-write', text),
     minimize: () => ipcRenderer.send('window:minimize'),
     toggleMaximize: () => ipcRenderer.send('window:toggle-maximize'),
     close: () => ipcRenderer.send('window:close'),

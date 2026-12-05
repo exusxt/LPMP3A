@@ -406,6 +406,16 @@
     "download": "download",
     "delete": "delete",
     "test": "test",
-    "transfer": "transfer"
+    "transfer": "transfer",
+    "Song actions": "Song actions",
+    "Edit details": "Edit details",
+    "Deselect song": "Deselect song",
+    "Select song": "Select song",
+    "Paste": "Paste",
+    "Cut": "Cut",
+    "Copy": "Copy",
+    "Clipboard is empty": "Clipboard is empty",
+    "Could not access clipboard": "Could not access clipboard",
+    "Link actions": "Link actions"
   }
 }
