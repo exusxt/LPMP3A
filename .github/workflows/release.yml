@@ -38,13 +38,15 @@ jobs:
 
       - name: Sync package version
         shell: pwsh
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
         run: |
           if ('${{ github.event_name }}' -eq 'workflow_dispatch') {
-            $version = '${{ github.event.inputs.version }}'
+            $version = $env:VERSION_INPUT
           } else {
             $version = $env:GITHUB_REF_NAME -replace '^v', ''
           }
-          if (-not ($version -match '^\d+\.\d+\.\d+')) {
+          if (-not ($version -match '^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$')) {
             throw "Invalid version: $version"
           }
           npm version $version --no-git-tag-version --allow-same-version
@@ -69,11 +71,16 @@ jobs:
             }
             f { print }
           ' CHANGELOG.md > "$notes_file"
+          release_flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            release_flags=(--prerelease --latest=false)
+          fi
           if [ -s "$notes_file" ]; then
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file" \
-              || gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file"
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file" "${release_flags[@]}" \
+              || gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes_file" "${release_flags[@]}"
           else
-            gh release create "$GITHUB_REF_NAME" --generate-notes || true
+            gh release create "$GITHUB_REF_NAME" --generate-notes "${release_flags[@]}" \
+              || gh release edit "$GITHUB_REF_NAME" "${release_flags[@]}"
           fi
           rm -f "$notes_file"
 

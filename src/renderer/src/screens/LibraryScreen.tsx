@@ -35,6 +35,7 @@ import { Badge, Button, Checkbox, Field, Input, Panel, Select, Spinner } from '.
 import { Cover, StatusBadge } from '../components/Cover'
 import { useToast } from '../components/toast'
 import { cn } from '../theme'
+import { useI18n } from '../i18n'
 
 type Filter = 'all' | SongStatus
 type Sort = 'recent' | 'title' | 'artist' | 'size'
@@ -52,6 +53,7 @@ export function LibraryScreen({
   onRefreshRemote: () => void
 }): React.JSX.Element {
   const toast = useToast()
+  const { t } = useI18n()
   const songs = library?.songs ?? []
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
@@ -123,14 +125,14 @@ export function LibraryScreen({
     if (imported) {
       toast.push(
         'success',
-        `Added ${imported} song${imported === 1 ? '' : 's'}`,
-        skipped ? `${skipped} duplicate(s) skipped.` : 'Ready to send to the PS5.'
+        t('Added {count} song(s)', { count: imported }),
+        skipped ? t('{count} duplicate(s) skipped.', { count: skipped }) : t('Ready to send to the PS5.')
       )
     }
     if (failed.length) {
-      toast.push('error', `${failed.length} file(s) failed`, failed[0]?.error)
+      toast.push('error', t('{count} file(s) failed', { count: failed.length }), failed[0]?.error)
     }
-    if (!imported && !failed.length && skipped) toast.push('info', 'All selected songs were already present')
+    if (!imported && !failed.length && skipped) toast.push('info', t('All selected songs were already present'))
   }
 
   const addFiles = async (): Promise<void> => {
@@ -140,7 +142,7 @@ export function LibraryScreen({
     try {
       importSummary(await window.api.library.importPaths(files))
     } catch (error) {
-      toast.push('error', 'Import failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Import failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setImporting(false)
     }
@@ -153,7 +155,7 @@ export function LibraryScreen({
     try {
       importSummary(await window.api.library.importPaths([folder]))
     } catch (error) {
-      toast.push('error', 'Import failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Import failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setImporting(false)
     }
@@ -163,7 +165,7 @@ export function LibraryScreen({
     setScanning(true)
     try {
       await window.api.library.scan()
-      toast.push('info', 'Library refreshed')
+      toast.push('info', t('Library refreshed'))
     } finally {
       setScanning(false)
     }
@@ -172,7 +174,9 @@ export function LibraryScreen({
   const removeSong = async (song: LibrarySong): Promise<void> => {
     if (
       !window.confirm(
-        `Delete “${song.title}” from the local library?\n\nThe song folder and its files will be removed.`
+        t('Delete “{title}” from the local library?\n\nThe song folder and its files will be removed.', {
+          title: song.title
+        })
       )
     ) {
       return
@@ -186,9 +190,9 @@ export function LibraryScreen({
         return next
       })
       if (detailId === song.id) setDetailId(null)
-      toast.push('success', 'Song deleted')
+      toast.push('success', t('Song deleted'))
     } catch (error) {
-      toast.push('error', 'Could not delete song', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not delete song'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -204,9 +208,9 @@ export function LibraryScreen({
         renameFolder
       })
       setDetailId(updated.id)
-      toast.push('success', 'Song details saved', renameFolder ? 'The folder was renamed too.' : undefined)
+      toast.push('success', t('Song details saved'), renameFolder ? t('The folder was renamed too.') : undefined)
     } catch (error) {
-      toast.push('error', 'Could not save details', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not save details'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -220,15 +224,15 @@ export function LibraryScreen({
         const path = await window.api.app.pickImage()
         if (!path) return
         await window.api.library.setCover(detail.id, { type: 'file', path })
-        toast.push('success', 'Cover updated')
+        toast.push('success', t('Cover updated'))
       } else {
         await window.api.library.setCover(detail.id, { type })
-        toast.push('success', type === 'lookup' ? 'Cover downloaded' : 'New cover generated')
+        toast.push('success', t(type === 'lookup' ? 'Cover downloaded' : 'New cover generated'))
       }
     } catch (error) {
       toast.push(
         'error',
-        type === 'lookup' ? 'No cover found' : 'Could not update cover',
+        t(type === 'lookup' ? 'No cover found' : 'Could not update cover'),
         error instanceof Error ? error.message : String(error)
       )
     } finally {
@@ -243,9 +247,9 @@ export function LibraryScreen({
     setBusy('audio')
     try {
       await window.api.library.replaceAudio(detail.id, files[0])
-      toast.push('success', 'Audio file replaced')
+      toast.push('success', t('Audio file replaced'))
     } catch (error) {
-      toast.push('error', 'Could not replace audio', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Could not replace audio'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -254,7 +258,7 @@ export function LibraryScreen({
   const upload = async (ids: string[]): Promise<void> => {
     if (!ids.length) return
     if (!settings?.ftp.host) {
-      toast.push('warn', 'Connect your PS5 first', 'Enter the PS5 IP on the PS5 screen.')
+      toast.push('warn', t('Connect your PS5 first'), t('Enter the PS5 IP on the PS5 screen.'))
       return
     }
     setBusy('upload')
@@ -264,10 +268,10 @@ export function LibraryScreen({
         toast.push('success', result.message)
         onRefreshRemote()
       } else {
-        toast.push('error', 'Upload problem', result.message)
+        toast.push('error', t('Upload problem'), t(result.message))
       }
     } catch (error) {
-      toast.push('error', 'Upload failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Upload failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -276,14 +280,14 @@ export function LibraryScreen({
   const batchDelete = async (): Promise<void> => {
     const ids = Array.from(selected)
     if (!ids.length) return
-    if (!window.confirm(`Delete ${ids.length} song(s) from the local library?`)) return
+    if (!window.confirm(t('Delete {count} song(s) from the local library?', { count: ids.length }))) return
     setBusy('batch-delete')
     try {
       for (const id of ids) await window.api.library.remove(id)
       setSelected(new Set())
-      toast.push('success', `Deleted ${ids.length} song(s)`)
+      toast.push('success', t('Deleted {count} song(s)', { count: ids.length }))
     } catch (error) {
-      toast.push('error', 'Delete failed', error instanceof Error ? error.message : String(error))
+      toast.push('error', t('Delete failed'), error instanceof Error ? error.message : String(error))
     } finally {
       setBusy(null)
     }
@@ -305,9 +309,9 @@ export function LibraryScreen({
         }
       }
       if (fetched) {
-        toast.push('success', `Updated ${fetched} cover${fetched === 1 ? '' : 's'}`, missing ? `${missing} had no online match.` : undefined)
+        toast.push('success', t('Updated {count} cover(s)', { count: fetched }), missing ? t('{count} had no online match.', { count: missing }) : undefined)
       } else {
-        toast.push('info', 'No online covers found', 'Try again later or generate covers instead.')
+        toast.push('info', t('No online covers found'), t('Try again later or generate covers instead.'))
       }
     } finally {
       setBusy(null)
@@ -327,18 +331,18 @@ export function LibraryScreen({
             <Input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search title, artist or folder…"
+              placeholder={t('Search title, artist or folder…')}
               className="pl-9"
             />
           </div>
           <Select value={filter} onChange={(event) => setFilter(event.target.value as Filter)} className="w-[140px]">
-            <option value="all">All statuses</option>
-            <option value="ready">Ready</option>
-            <option value="warning">Needs a check</option>
-            <option value="invalid">Needs fixing</option>
+            <option value="all">{t('All statuses')}</option>
+            <option value="ready">{t('Ready')}</option>
+            <option value="warning">{t('Needs a check')}</option>
+            <option value="invalid">{t('Needs fixing')}</option>
           </Select>
           <Select value={artist} onChange={(event) => setArtist(event.target.value)} className="w-[160px]">
-            <option value="all">All artists</option>
+            <option value="all">{t('All artists')}</option>
             {artists.map((name) => (
               <option key={name} value={name}>
                 {name}
@@ -346,10 +350,10 @@ export function LibraryScreen({
             ))}
           </Select>
           <Select value={sort} onChange={(event) => setSort(event.target.value as Sort)} className="w-[140px]">
-            <option value="recent">Recently changed</option>
-            <option value="title">Title A–Z</option>
-            <option value="artist">Artist A–Z</option>
-            <option value="size">Largest first</option>
+            <option value="recent">{t('Recently changed')}</option>
+            <option value="title">{t('Title A–Z')}</option>
+            <option value="artist">{t('Artist A–Z')}</option>
+            <option value="size">{t('Largest first')}</option>
           </Select>
           <div className="flex items-center gap-1 rounded-lg border border-lp-border p-0.5">
             <Button
@@ -357,7 +361,7 @@ export function LibraryScreen({
               variant={view === 'grid' ? 'subtle' : 'ghost'}
               className="h-8 w-8"
               onClick={() => setView('grid')}
-              title="Grid view"
+              title={t('Grid view')}
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>
@@ -366,7 +370,7 @@ export function LibraryScreen({
               variant={view === 'list' ? 'subtle' : 'ghost'}
               className="h-8 w-8"
               onClick={() => setView('list')}
-              title="List view"
+              title={t('List view')}
             >
               <List className="h-4 w-4" />
             </Button>
@@ -375,20 +379,20 @@ export function LibraryScreen({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="primary" loading={importing} onClick={() => void addFiles()}>
-              <FolderPlus className="h-3.5 w-3.5" /> Add files
+              <FolderPlus className="h-3.5 w-3.5" /> {t('Add files')}
             </Button>
             <Button size="sm" variant="outline" loading={importing} onClick={() => void addFolder()}>
-              <FolderOpen className="h-3.5 w-3.5" /> Add folder
+              <FolderOpen className="h-3.5 w-3.5" /> {t('Add folder')}
             </Button>
             <Button size="sm" variant="ghost" loading={scanning} onClick={() => void rescan()}>
-              <RefreshCw className="h-3.5 w-3.5" /> Rescan
+              <RefreshCw className="h-3.5 w-3.5" /> {t('Rescan')}
             </Button>
           </div>
           <div className="flex items-center gap-2 text-xs text-lp-muted">
             <span>
-              {filtered.length} of {songs.length} songs
+              {t('{count} of {total} songs', { count: filtered.length, total: songs.length })}
             </span>
-            {!engineReady ? <Badge tone="warn">Engine missing</Badge> : null}
+            {!engineReady ? <Badge tone="warn">{t('Engine missing')}</Badge> : null}
           </div>
         </div>
       </Panel>
@@ -396,7 +400,7 @@ export function LibraryScreen({
       {selected.size > 0 ? (
         <Panel className="flex flex-wrap items-center justify-between gap-2 border-lp-accent/30 bg-lp-accent/5 px-3 py-2">
           <span className="text-sm">
-            <span className="font-semibold">{selected.size}</span> selected
+            <span className="font-semibold">{selected.size}</span> {t('selected')}
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -405,7 +409,7 @@ export function LibraryScreen({
               loading={busy === 'batch-covers'}
               onClick={() => void batchCovers()}
             >
-              <ImagePlus className="h-3.5 w-3.5" /> Fetch covers
+              <ImagePlus className="h-3.5 w-3.5" /> {t('Fetch covers')}
             </Button>
             <Button
               size="sm"
@@ -414,13 +418,13 @@ export function LibraryScreen({
               disabled={!readySelected.length}
               onClick={() => void upload(readySelected)}
             >
-              <Send className="h-3.5 w-3.5" /> Upload ready
+              <Send className="h-3.5 w-3.5" /> {t('Upload ready')}
             </Button>
             <Button size="sm" variant="danger" loading={busy === 'batch-delete'} onClick={() => void batchDelete()}>
-              <Trash2 className="h-3.5 w-3.5" /> Delete
+              <Trash2 className="h-3.5 w-3.5" /> {t('Delete')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
-              Clear
+              {t('Clear')}
             </Button>
           </div>
         </Panel>
@@ -432,18 +436,18 @@ export function LibraryScreen({
             <Music4 className="h-7 w-7" />
           </div>
           <div>
-            <h2 className="text-lg font-semibold">No songs yet</h2>
+            <h2 className="text-lg font-semibold">{t('No songs yet')}</h2>
             <p className="mx-auto mt-1 max-w-md text-sm text-lp-muted">
-              Add files or a whole folder. LPMP3A converts everything to a compatible MP3, creates covers and
-              writes the <code>info.json</code> Leonida Player needs.
+              {t('Add files or a whole folder. LPMP3A converts everything to a compatible MP3, creates covers and writes the')}
+              <code>info.json</code> {t('Leonida Player needs.')}
             </p>
           </div>
           <div className="flex gap-2">
             <Button variant="primary" onClick={() => void addFiles()}>
-              <FolderPlus className="h-4 w-4" /> Add files
+              <FolderPlus className="h-4 w-4" /> {t('Add files')}
             </Button>
             <Button variant="outline" onClick={() => void addFolder()}>
-              <FolderOpen className="h-4 w-4" /> Add folder
+              <FolderOpen className="h-4 w-4" /> {t('Add folder')}
             </Button>
           </div>
         </Panel>
@@ -470,21 +474,21 @@ export function LibraryScreen({
                     checked={selected.has(song.id)}
                     onChange={() => toggle(song.id)}
                     className="h-4 w-4 accent-[var(--lp-accent)]"
-                    aria-label={`Select ${song.title}`}
+                    aria-label={t('Select {title}', { title: song.title })}
                   />
                 </div>
                 <div className="absolute right-2 top-2">
                   <StatusBadge status={song.status} />
                 </div>
                 <div className="absolute inset-x-0 bottom-0 flex translate-y-2 items-center justify-end gap-1 bg-gradient-to-t from-black/80 to-transparent p-2 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                  <Button size="icon" variant="subtle" className="h-7 w-7" title="Edit" onClick={(event) => { event.stopPropagation(); openDetail(song) }}>
+                  <Button size="icon" variant="subtle" className="h-7 w-7" title={t('Edit')} onClick={(event) => { event.stopPropagation(); openDetail(song) }}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     size="icon"
                     variant="subtle"
                     className="h-7 w-7"
-                    title="Upload to PS5"
+                    title={t('Upload to PS5')}
                     disabled={song.status === 'invalid'}
                     onClick={(event) => { event.stopPropagation(); void upload([song.id]) }}
                   >
@@ -494,7 +498,7 @@ export function LibraryScreen({
                     size="icon"
                     variant="danger"
                     className="h-7 w-7"
-                    title="Delete"
+                    title={t('Delete')}
                     onClick={(event) => { event.stopPropagation(); void removeSong(song) }}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -516,11 +520,11 @@ export function LibraryScreen({
         <Panel className="overflow-hidden">
           <div className="grid grid-cols-[28px_1fr_140px_90px_90px_110px] items-center gap-3 border-b border-lp-border px-3 py-2 text-[11px] uppercase tracking-wide text-lp-muted">
             <span />
-            <span>Song</span>
-            <span>Artist</span>
-            <span>Status</span>
-            <span>Size</span>
-            <span className="text-right">Actions</span>
+            <span>{t('Song')}</span>
+            <span>{t('Artist')}</span>
+            <span>{t('Status')}</span>
+            <span>{t('Size')}</span>
+            <span className="text-right">{t('Actions')}</span>
           </div>
           <div className="divide-y divide-lp-border/60">
             {filtered.map((song) => (
@@ -530,7 +534,7 @@ export function LibraryScreen({
                   checked={selected.has(song.id)}
                   onChange={() => toggle(song.id)}
                   className="h-4 w-4 accent-[var(--lp-accent)]"
-                  aria-label={`Select ${song.title}`}
+                  aria-label={t('Select {title}', { title: song.title })}
                 />
                 <button className="flex min-w-0 items-center gap-2 text-left" onClick={() => openDetail(song)}>
                   <Cover id={song.id} version={song.modifiedAt} className="h-9 w-9 shrink-0 rounded-lg" />
@@ -543,20 +547,20 @@ export function LibraryScreen({
                 <StatusBadge status={song.status} />
                 <span className="text-xs text-lp-muted">{formatBytes(song.sizeBytes)}</span>
                 <div className="flex items-center justify-end gap-1">
-                  <Button size="icon" variant="ghost" className="h-7 w-7" title="Edit" onClick={() => openDetail(song)}>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" title={t('Edit')} onClick={() => openDetail(song)}>
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
                   <Button
                     size="icon"
                     variant="ghost"
                     className="h-7 w-7"
-                    title="Upload"
+                    title={t('Upload')}
                     disabled={song.status === 'invalid'}
                     onClick={() => void upload([song.id])}
                   >
                     <Send className="h-3.5 w-3.5" />
                   </Button>
-                  <Button size="icon" variant="ghost" className="h-7 w-7" title="Delete" onClick={() => void removeSong(song)}>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" title={t('Delete')} onClick={() => void removeSong(song)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -576,10 +580,10 @@ export function LibraryScreen({
           <div className="animate-slide-in flex h-full w-full max-w-[480px] flex-col overflow-y-auto border-l border-lp-borderlight bg-lp-panel shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-lp-border bg-lp-panel/95 px-4 py-3 backdrop-blur">
               <div>
-                <h2 className="text-sm font-semibold">Song details</h2>
+                <h2 className="text-sm font-semibold">{t('Song details')}</h2>
                 <p className="text-[11px] text-lp-muted">{detail.folderName}</p>
               </div>
-              <Button size="icon" variant="ghost" onClick={() => setDetailId(null)} aria-label="Close">
+              <Button size="icon" variant="ghost" onClick={() => setDetailId(null)} aria-label={t('Close')}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
@@ -611,20 +615,20 @@ export function LibraryScreen({
                 </div>
               ) : (
                 <div className="flex items-center gap-2 rounded-xl border border-lp-good/30 bg-lp-good/5 p-3 text-xs text-lp-good">
-                  <CheckCircle2 className="h-4 w-4" /> This song is fully compatible with Leonida Player.
+                  <CheckCircle2 className="h-4 w-4" /> {t('This song is fully compatible with Leonida Player.')}
                 </div>
               )}
 
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Title">
+                <Field label={t('Title')}>
                   <Input value={title} onChange={(event) => setTitle(event.target.value)} />
                 </Field>
-                <Field label="Artist">
+                <Field label={t('Artist')}>
                   <Input value={artistField} onChange={(event) => setArtistField(event.target.value)} />
                 </Field>
               </div>
               <Checkbox
-                label="Also rename the song folder to match the title"
+                label={t('Also rename the song folder to match the title')}
                 checked={renameFolder}
                 onChange={setRenameFolder}
               />
@@ -635,26 +639,26 @@ export function LibraryScreen({
                 disabled={!title.trim() || !artistField.trim()}
                 onClick={() => void saveDetails()}
               >
-                Save title and artist
+                {t('Save title and artist')}
               </Button>
 
               <div className="rounded-xl border border-lp-border bg-lp-panel2/50 p-3">
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-lp-muted">Preview</p>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-lp-muted">{t('Preview')}</p>
                 <audio key={detail.id} controls src={window.api.library.previewUrl(detail.id)} className="w-full" />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <Button size="sm" variant="outline" loading={busy === 'cover-lookup'} onClick={() => void setCover('lookup')}>
-                  <ImagePlus className="h-3.5 w-3.5" /> Fetch cover
+                  <ImagePlus className="h-3.5 w-3.5" /> {t('Fetch cover')}
                 </Button>
                 <Button size="sm" variant="outline" loading={busy === 'cover-file'} onClick={() => void setCover('file')}>
-                  <ImagePlus className="h-3.5 w-3.5" /> Choose cover
+                  <ImagePlus className="h-3.5 w-3.5" /> {t('Choose cover')}
                 </Button>
                 <Button size="sm" variant="outline" loading={busy === 'cover-generated'} onClick={() => void setCover('generated')}>
-                  <Wand2 className="h-3.5 w-3.5" /> Generate cover
+                  <Wand2 className="h-3.5 w-3.5" /> {t('Generate cover')}
                 </Button>
                 <Button size="sm" variant="outline" loading={busy === 'audio'} onClick={() => void replaceAudio()}>
-                  <FileAudio className="h-3.5 w-3.5" /> Replace audio
+                  <FileAudio className="h-3.5 w-3.5" /> {t('Replace audio')}
                 </Button>
                 <Button
                   size="sm"
@@ -663,10 +667,10 @@ export function LibraryScreen({
                   disabled={detail.status === 'invalid'}
                   onClick={() => void upload([detail.id])}
                 >
-                  <Send className="h-3.5 w-3.5" /> Upload to PS5
+                  <Send className="h-3.5 w-3.5" /> {t('Upload to PS5')}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => void window.api.library.openFolder(detail.id)}>
-                  <ExternalLink className="h-3.5 w-3.5" /> Open folder
+                  <ExternalLink className="h-3.5 w-3.5" /> {t('Open folder')}
                 </Button>
                 <Button
                   size="sm"
@@ -675,7 +679,7 @@ export function LibraryScreen({
                   loading={busy === `delete-${detail.id}`}
                   onClick={() => void removeSong(detail)}
                 >
-                  <Trash2 className="h-3.5 w-3.5" /> Delete from library
+                  <Trash2 className="h-3.5 w-3.5" /> {t('Delete from library')}
                 </Button>
               </div>
             </div>
@@ -685,7 +689,7 @@ export function LibraryScreen({
 
       {library?.scanning ? (
         <div className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-lp-border bg-lp-panel px-4 py-2 text-xs shadow-xl">
-          <Spinner className="h-3.5 w-3.5" /> Scanning library…
+          <Spinner className="h-3.5 w-3.5" /> {t('Scanning library…')}
         </div>
       ) : null}
     </div>

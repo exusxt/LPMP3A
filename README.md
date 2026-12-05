@@ -210,6 +210,8 @@ node scripts/changelog.mjs preview 0.3.0
 
 The release workflow (`.github/workflows/release.yml`) runs on `v*` tags, builds on `windows-latest`, and publishes the NSIS installer and portable executable to GitHub Releases. It expects the repository's `GITHUB_TOKEN` to have release permission (the default workflow token does).
 
+Hyphenated version tags such as `v1.1.0-beta.1` are published as GitHub pre-releases and are not marked as the latest stable release. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a translation.
+
 ### Project layout
 
 ```

@@ -41,7 +41,7 @@ export interface AppSettings {
   mp3Bitrate: Mp3Bitrate
   autoCoverLookup: boolean
   theme: ThemeId
-  language: 'en'
+  language: string
   onboarded: boolean
   ftp: FtpSettings
 }
