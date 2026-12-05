@@ -190,6 +190,8 @@
     "Refresh library": "Mediathek aktualisieren",
     "Use FTPS": "FTPS verwenden",
     "Use PS5-safe file and folder names": "PS5-kompatible Datei- und Ordnernamen verwenden",
+    "Encrypts the connection. Leave this off unless your PS5 FTP server specifically requires FTPS.": "Verschlüsselt die Verbindung. Nur einschalten, wenn der FTP-Server deiner PS5 ausdrücklich FTPS erfordert.",
+    "Converts names to simple English letters and numbers when sending to PS5 or preparing USB. Use only if names are unreadable on PS5; local names stay unchanged.": "Wandelt Namen beim Übertragen auf die PS5 oder beim Vorbereiten eines USB-Sticks in einfache ASCII-Zeichen um. Nur aktivieren, wenn Namen auf der PS5 nicht lesbar sind. Lokale Namen bleiben unverändert.",
     "Free PS5 slots": "Freie PS5-Plätze",
     "Needs upload": "Muss hochgeladen werden",
     "Compare": "Vergleichen",

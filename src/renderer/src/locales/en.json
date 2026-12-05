@@ -190,6 +190,8 @@
     "Refresh library": "Refresh library",
     "Use FTPS": "Use FTPS",
     "Use PS5-safe file and folder names": "Use PS5-safe file and folder names",
+    "Encrypts the connection. Leave this off unless your PS5 FTP server specifically requires FTPS.": "Encrypts the connection. Leave this off unless your PS5 FTP server specifically requires FTPS.",
+    "Converts names to simple English letters and numbers when sending to PS5 or preparing USB. Use only if names are unreadable on PS5; local names stay unchanged.": "Converts names to simple English letters and numbers when sending to PS5 or preparing USB. Use only if names are unreadable on PS5; local names stay unchanged.",
     "Free PS5 slots": "Free PS5 slots",
     "Needs upload": "Needs upload",
     "Compare": "Compare",
