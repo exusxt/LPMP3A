@@ -1,4 +1,4 @@
-﻿/**
+/**
  * PS5 FTP integration. The PS5 runs a small FTP server (port 2121) that accepts
  * anonymous logins by default. Transfers are sequential for reliability, write
  * to temporary names, and upload `info.json` last so a half-finished song is
@@ -25,6 +25,7 @@ import type {
 import {
   DEFAULT_FTP_PORT,
   MAX_MP3_BYTES,
+  MAX_SONGS,
   describeFtpError,
   getRemoteFolderName,
   isSafeName,
@@ -428,8 +429,12 @@ export class FtpService extends EventEmitter {
   async upload(songIds: string[], overwrite = true): Promise<TransferSummary> {
     const config = this.config()
     const snapshot = this.library.snapshot()
+    // An explicit selection means "upload these, even if the PS5 already has a
+    // song with the same title": the user may have renamed the local folder and
+    // still needs the new folder (and its new audio) on the PS5.
+    const explicit = songIds.length > 0
     const selected = snapshot.songs.filter((song) =>
-      songIds.length ? songIds.includes(song.id) : song.status !== 'invalid'
+      explicit ? songIds.includes(song.id) : song.status !== 'invalid'
     )
     if (!selected.length) {
       return { ok: false, completed: 0, failed: 0, message: 'No uploadable songs selected' }
@@ -440,6 +445,7 @@ export class FtpService extends EventEmitter {
     let completed = 0
     let failed = 0
     let skipped = 0
+    let blocked = 0
     let lastError = ''
     try {
       client = await this.connectWithRetry(config)
@@ -456,15 +462,15 @@ export class FtpService extends EventEmitter {
         }
         const remoteFolderName = getRemoteFolderName(song.folderName, config.safeFileNames)
         const localKey = titleArtistKey(song.title, song.artist)
-        if (!existing.has(remoteFolderName) && remoteKeys.has(localKey)) {
+        if (!explicit && !existing.has(remoteFolderName) && remoteKeys.has(localKey)) {
           skipped += 1
-          lastError = `Skipped ${skipped} song(s) already on the PS5`
           this.updateTransfer({ item: song.title, message: 'Already on PS5' })
           this.updateTransfer({ current: completed + skipped + failed })
           continue
         }
-        if (!existing.has(remoteFolderName) && remoteCount >= 256) {
-          lastError = 'The PS5 already has 256 songs'
+        if (!existing.has(remoteFolderName) && remoteCount >= MAX_SONGS) {
+          // Everything still queued after this song cannot be sent.
+          blocked = selected.length - completed - skipped - failed
           break
         }
         const remoteFolder = joinRemote(config.remoteRoot, remoteFolderName)
@@ -478,7 +484,7 @@ export class FtpService extends EventEmitter {
           await this.uploadSong(client, dir, remoteFolder, song.title, song.artist, overwrite)
           completed += 1
           existing.add(remoteFolderName)
-          if (!wasPresent && remoteCount < 256) remoteCount += 1
+          if (!wasPresent && remoteCount < MAX_SONGS) remoteCount += 1
         } catch (error) {
           failed += 1
           lastError = describeFtpError(error)
@@ -494,18 +500,20 @@ export class FtpService extends EventEmitter {
       const parts: string[] = []
       if (completed) parts.push(`Uploaded ${completed} song(s)`)
       if (skipped) parts.push(`Skipped ${skipped} song(s) already on the PS5`)
+      if (blocked) parts.push(`${blocked} not sent: the PS5 is full (${MAX_SONGS} songs)`)
       if (failed) parts.push(`${failed} failed`)
-      const message = `${parts.join('; ')}${lastError && !skipped ? `: ${lastError}` : ''}`
-      this.finish('upload', message, failed > 0)
+      const message = `${parts.join('; ')}${failed > 0 && lastError ? `: ${lastError}` : ''}`
+      this.finish('upload', message, failed > 0 || blocked > 0)
       this.emit('changed')
-      return { ok: failed === 0, completed, failed, message }
+      return { ok: failed === 0 && blocked === 0, completed, failed, message }
     } catch (error) {
       const message = this.canceled
         ? 'Transfer cancelled'
         : describeFtpError(error)
       this.finish('upload', message, true)
       log.error('FTP upload failed', error)
-      return { ok: false, completed, failed: failed + (selected.length - completed - failed), message }
+      const abandoned = Math.max(0, selected.length - completed - skipped - failed)
+      return { ok: false, completed, failed: failed + abandoned, message }
     } finally {
       client?.close()
     }
