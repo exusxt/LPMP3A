@@ -241,6 +241,7 @@ export interface AppInfo {
   libraryDir: string
   logsDir: string
   engineDir: string
+  userDataDir: string
   isPackaged: boolean
   portable: boolean
 }

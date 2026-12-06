@@ -119,6 +119,7 @@ function registerWindowIpc(): void {
     libraryDir: settings.get().libraryDir,
     logsDir: log.dir(),
     engineDir: join(app.getPath('userData'), 'engine'),
+    userDataDir: app.getPath('userData'),
     isPackaged: app.isPackaged,
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR)
   }))

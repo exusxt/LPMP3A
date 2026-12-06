@@ -13,6 +13,9 @@ import { log } from './logger'
 const RELEASES_URL = 'https://github.com/exusxt/LPMP3A/releases/latest'
 
 function isPortable(): boolean {
+  // electron-updater can only replace an AppImage on Linux; a .deb is updated
+  // through the package manager, so it is treated like a portable build.
+  if (process.platform === 'linux' && !process.env.APPIMAGE) return true
   return Boolean(
     process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR
   )

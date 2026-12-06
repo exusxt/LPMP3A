@@ -27,8 +27,10 @@ export function UsbScreen({
   // A USB drive holds at most MAX_SONGS songs, so never preselect more.
   const overLimit = selectedIds.size > MAX_SONGS
   const hiddenByLimit = Math.max(0, readySongs.length - MAX_SONGS)
+  // Show the path in the separator style of the selected drive (Windows vs Linux).
+  const pathSeparator = driveRoot.includes('\\') ? '\\' : '/'
   const targetPath = driveRoot
-    ? `${driveRoot.replace(/[\\/]+$/g, '')}\\data\\leonida\\player`
+    ? `${driveRoot.replace(/[\\/]+$/g, '')}${pathSeparator}data${pathSeparator}leonida${pathSeparator}player`
     : ''
 
   useEffect(() => {

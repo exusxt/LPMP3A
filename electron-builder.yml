@@ -22,6 +22,23 @@ win:
         - x64
   icon: build/icon.ico
   executableName: LPMP3A
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+  icon: build/icon.png
+  executableName: lpmp3a
+  category: AudioVideo
+  synopsis: Leonida Player MP3 Assistant
+  description: Prepare, manage and deploy your music library for Leonida Player on PS5.
+appImage:
+  artifactName: LPMP3A-${version}-${arch}.${ext}
+deb:
+  artifactName: LPMP3A-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

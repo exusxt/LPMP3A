@@ -1,12 +1,15 @@
 # LPMP3A — agent notes
 
-Leonida Player MP3 Assistant: Windows-only Electron app that imports/converts
-music to the PS5 "Leonida" format and syncs it over FTP.
+Leonida Player MP3 Assistant: Electron app that imports/converts music to the
+PS5 "Leonida" format and syncs it over FTP.
+
+This is the **Linux branch**. It builds the AppImage and `.deb`; the Windows
+build (NSIS + portable) lives on `main`. Keep Linux-only changes here.
 
 ## Stack
 
 Electron 43 + React 18 + Vite 5 + Tailwind 3, built with electron-vite and
-packaged by electron-builder (NSIS + portable, x64). Tests use Vitest.
+packaged by electron-builder (AppImage + deb, x64). Tests use Vitest.
 
 ## Commands
 
@@ -15,7 +18,7 @@ npm run dev          # hot-reload app
 npm run typecheck    # tsc for node + web configs
 npm test             # vitest
 npm run build        # production build into out/
-npm run dist:win     # package NSIS + portable into dist/
+npm run dist:linux   # package AppImage + .deb into dist/
 npm run release -- x.y.z   # changelog + version bump, commit, tag, push
 ```
 
@@ -36,10 +39,11 @@ npm run release -- x.y.z   # changelog + version bump, commit, tag, push
 - Remote root defaults to `/data/leonida/player`; max 256 songs; max 64 MB per
   MP3; forbid `/ \ : * ? < > |` in names.
 - Never delete files automatically. Destructive sync needs explicit confirm.
-- Default library `%USERPROFILE%\Music\Leonida Player`; default 320 kbps with
-  step-down under 64 MB.
-- Managed binaries live under userData `engine/` (`yt-dlp.exe`,
-  `ffmpeg/bin/ffmpeg.exe`, `ffprobe.exe`).
+- Default library `~/Music/Leonida Player`; default 320 kbps with step-down
+  under 64 MB.
+- Managed binaries live under userData `engine/` (`yt-dlp`,
+  `ffmpeg/bin/ffmpeg`, `ffprobe`) and are `chmod 755`. ffmpeg comes from the
+  BtbN `linux64/linuxarm64 gpl tar.xz` assets and is extracted with `tar`.
 
 ## Conventions
 

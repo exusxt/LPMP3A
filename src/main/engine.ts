@@ -1,21 +1,38 @@
 /**
- * Managed audio engine. yt-dlp and ffmpeg/ffprobe are downloaded into
- * `%APPDATA%/LPMP3A/engine` so the user never has to install Python or edit a
- * PATH variable. Downloads are streamed with progress and installations are
- * only swapped into place after a successful download.
+ * Managed audio engine. yt-dlp and ffmpeg/ffprobe are downloaded into the
+ * app's userData `engine` folder so the user never has to install Python or
+ * edit a PATH variable. Downloads are streamed with progress and installations
+ * are only swapped into place after a successful download.
  */
 
 import { EventEmitter, once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import type { BinaryProgress, EngineStatus } from '../shared/types'
 import { log } from './logger'
 
-const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
-const FFMPEG_URL =
-  'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip'
+const IS_WINDOWS = process.platform === 'win32'
+const IS_ARM = process.arch === 'arm64'
+const EXE = IS_WINDOWS ? '.exe' : ''
+
+const YTDLP_URL = IS_WINDOWS
+  ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+  : `https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux${IS_ARM ? '_aarch64' : ''}`
+
+const FFMPEG_URL = IS_WINDOWS
+  ? 'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip'
+  : `https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux${IS_ARM ? 'arm64' : '64'}-gpl.tar.xz`
 
 /** Reads the latest yt-dlp tag from the GitHub release redirect. */
 async function latestYtdlpVersion(): Promise<string | null> {
@@ -44,24 +61,24 @@ function engineRoot(): string {
 }
 
 export function ytdlpPath(): string {
-  return join(engineRoot(), 'yt-dlp.exe')
+  return join(engineRoot(), `yt-dlp${EXE}`)
 }
 
 export function ffmpegDir(): string {
   return join(engineRoot(), 'ffmpeg')
 }
 
-/** The directory that actually contains ffmpeg.exe and ffprobe.exe. */
+/** The directory that actually contains the ffmpeg and ffprobe binaries. */
 export function ffmpegBinDir(): string {
   return join(ffmpegDir(), 'bin')
 }
 
 export function ffmpegPath(): string {
-  return join(ffmpegDir(), 'bin', 'ffmpeg.exe')
+  return join(ffmpegDir(), 'bin', `ffmpeg${EXE}`)
 }
 
 export function ffprobePath(): string {
-  return join(ffmpegDir(), 'bin', 'ffprobe.exe')
+  return join(ffmpegDir(), 'bin', `ffprobe${EXE}`)
 }
 
 /** Runs a process and collects its output. Never throws for a non-zero exit. */
@@ -288,6 +305,7 @@ export class EngineService extends EventEmitter {
       if (size < 1_000_000) throw new Error('The yt-dlp download looks incomplete')
       if (existsSync(target)) rmSync(target, { force: true })
       copyFileSync(tmp, target)
+      if (!IS_WINDOWS) chmodSync(target, 0o755)
       rmSync(tmp, { force: true })
       this.progress({ kind: 'ytdlp', phase: 'verify', percent: 100, message: 'yt-dlp installed' })
       this.verified = false
@@ -331,12 +349,18 @@ export class EngineService extends EventEmitter {
         message: 'Extracting ffmpeg…'
       })
       mkdirSync(extractDir, { recursive: true })
-      const script = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
-      const result = await runCapture(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', script],
-        600_000
-      )
+      const result = IS_WINDOWS
+        ? await runCapture(
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
+            ],
+            600_000
+          )
+        : await runCapture('tar', ['-xJf', zip, '-C', extractDir], 600_000)
       if (result.code !== 0) {
         throw new Error(result.stderr.trim() || 'Could not extract the ffmpeg archive')
       }
@@ -346,8 +370,8 @@ export class EngineService extends EventEmitter {
         percent: 70,
         message: 'Installing ffmpeg binaries…'
       })
-      const foundFfmpeg = findFile(extractDir, 'ffmpeg.exe')
-      const foundFfprobe = findFile(extractDir, 'ffprobe.exe')
+      const foundFfmpeg = findFile(extractDir, `ffmpeg${EXE}`)
+      const foundFfprobe = findFile(extractDir, `ffprobe${EXE}`)
       if (!foundFfmpeg || !foundFfprobe) {
         throw new Error('The downloaded archive did not contain ffmpeg/ffprobe')
       }
@@ -355,6 +379,10 @@ export class EngineService extends EventEmitter {
       mkdirSync(binDir, { recursive: true })
       copyFileSync(foundFfmpeg, ffmpegPath())
       copyFileSync(foundFfprobe, ffprobePath())
+      if (!IS_WINDOWS) {
+        chmodSync(ffmpegPath(), 0o755)
+        chmodSync(ffprobePath(), 0o755)
+      }
       rmSync(zip, { force: true })
       rmSync(extractDir, { recursive: true, force: true })
       this.progress({ kind: 'ffmpeg', phase: 'verify', percent: 100, message: 'ffmpeg installed' })
