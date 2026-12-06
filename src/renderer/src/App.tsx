@@ -66,6 +66,7 @@ function AppShell(): React.JSX.Element {
   const [loading, setLoading] = useState(true)
   const [dragging, setDragging] = useState(false)
   const [importing, setImporting] = useState(false)
+  const [importProgress, setImportProgress] = useState<{ current: number; total: number } | null>(null)
   const [remoteBusy, setRemoteBusy] = useState(false)
   const [galleryBg, setGalleryBg] = useState<string | null>(null)
   const [pendingDownloadUrl, setPendingDownloadUrl] = useState<string | null>(null)
@@ -182,6 +183,7 @@ function AppShell(): React.JSX.Element {
         toast.push('error', translate(language, 'Import failed'), error instanceof Error ? error.message : String(error))
       } finally {
         setImporting(false)
+        setImportProgress(null)
       }
     },
     [toast, language]
@@ -244,6 +246,12 @@ function AppShell(): React.JSX.Element {
       window.api.on('library:changed', (payload) => {
         libraryEventSeen.current = true
         setLibrary(payload as LibrarySnapshot)
+      }),
+      window.api.on('library:scan', (payload) => {
+        const progress = payload as { current?: number; total?: number } | null
+        if (progress && typeof progress.total === 'number' && typeof progress.current === 'number') {
+          setImportProgress({ current: progress.current, total: progress.total })
+        }
       }),
       window.api.on('downloads:changed', (payload) => setDownloads(payload as DownloadJob[])),
       window.api.on('engine:changed', (payload) => setEngine(payload as EngineStatus)),
@@ -405,7 +413,9 @@ function AppShell(): React.JSX.Element {
               {importing || library?.scanning ? (
                 <Badge tone="accent">
                   <Spinner className="h-3 w-3" />{' '}
-                  {translate(language, importing ? 'Adding music…' : 'Scanning…')}
+                  {importing && importProgress
+                    ? translate(language, 'Adding music… {current}/{total}', importProgress)
+                    : translate(language, importing ? 'Adding music…' : 'Scanning…')}
                 </Badge>
               ) : null}
               {transfer?.active ? (

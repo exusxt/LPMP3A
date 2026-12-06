@@ -286,6 +286,11 @@ export class DownloadService extends EventEmitter {
       }
     } else if (job.status !== 'done') {
       job.status = 'canceled'
+      try {
+        rmSync(join(stagingRoot(), job.id), { recursive: true, force: true })
+      } catch {
+        // The staging folder may not exist yet.
+      }
     }
     job.speed = null
     job.eta = null
@@ -310,6 +315,14 @@ export class DownloadService extends EventEmitter {
 
   remove(id: string): void {
     if (id === this.activeId) return
+    const job = this.jobs.find((entry) => entry.id === id)
+    if (job?.status === 'paused') {
+      try {
+        rmSync(join(stagingRoot(), job.id), { recursive: true, force: true })
+      } catch {
+        // ignore
+      }
+    }
     this.jobs = this.jobs.filter((job) => job.id !== id)
     this.emitChanged()
     this.saveHistory()
@@ -416,10 +429,14 @@ export class DownloadService extends EventEmitter {
       }
     } finally {
       this.child = null
-      try {
-        rmSync(dir, { recursive: true, force: true })
-      } catch {
-        // ignore
+      // Keep the staging folder for paused jobs: yt-dlp resumes the partial
+      // file with --continue instead of starting the download over.
+      if (job.status !== 'paused') {
+        try {
+          rmSync(dir, { recursive: true, force: true })
+        } catch {
+          // ignore
+        }
       }
       this.emitChanged()
       this.saveHistory()

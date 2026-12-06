@@ -114,6 +114,34 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
+/** True for backups left behind by an interrupted atomic replace. */
+const REPLACE_BACKUP = '.lpmp3a-old-'
+
+/**
+ * Swaps a finished temp file into place without ever leaving the song folder
+ * without its file: the old file is parked, the new one renamed in, and only
+ * then is the parked copy removed. A crash or a locked target can therefore
+ * never delete the current audio or cover.
+ */
+async function replaceFileAtomically(tmp: string, target: string): Promise<void> {
+  const backup = `${target}${REPLACE_BACKUP}${randomBytes(4).toString('hex')}`
+  const hadTarget = existsSync(target)
+  if (hadTarget) await rename(target, backup)
+  try {
+    await rename(tmp, target)
+  } catch (error) {
+    if (hadTarget) {
+      try {
+        await rename(backup, target)
+      } catch {
+        // The backup stays on disk and is cleaned up by the next scan.
+      }
+    }
+    throw error
+  }
+  if (hadTarget) await removeWithRetry(backup)
+}
+
 /** Best-effort removal for temp paths that antivirus or indexing may still hold. */
 async function removeWithRetry(path: string, recursive = false, attempts = 10): Promise<void> {
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -316,6 +344,9 @@ export class LibraryService extends EventEmitter {
       files = await readdir(dir)
     } catch {
       return null
+    }
+    for (const name of files) {
+      if (name.includes(REPLACE_BACKUP)) await removeWithRetry(join(dir, name))
     }
     const byLower = new Map(files.map((name) => [name.toLowerCase(), name]))
     const audioName = byLower.get('song.mp3') ?? null
@@ -621,8 +652,12 @@ export class LibraryService extends EventEmitter {
   private findDuplicate(title: string, artist: string): LibrarySong | null {
     const t = normalise(title)
     const a = normalise(artist)
+    // Compare the sanitized names as well: libraries written by older versions
+    // stored folder-style titles ("Vice_Nights") and must still match.
+    const safeKey = (value: string): string => sanitizeName(value).toLowerCase()
     for (const song of this.songs.values()) {
       if (normalise(song.title) === t && normalise(song.artist) === a) return song
+      if (safeKey(song.title) === safeKey(title) && safeKey(song.artist) === safeKey(artist)) return song
     }
     return null
   }
@@ -635,10 +670,9 @@ export class LibraryService extends EventEmitter {
       return { file, ok: false, skipped: false, error: probe.error ?? 'Unsupported audio file' }
     }
     const parsed = parseArtistTitle(basename(file))
-    const title = sanitizeName(
-      (overrides?.title || probe.title || parsed.title || 'Untitled').trim(),
-      'Untitled'
-    )
+    // Titles keep their spaces, punctuation and accents: only folder names are
+    // sanitized for the filesystem. info.json is what Leonida Player displays.
+    const title = (overrides?.title || probe.title || parsed.title || 'Untitled').trim() || 'Untitled'
     const artist = (overrides?.artist || probe.artist || parsed.artist || 'Unknown Artist').trim()
     const duplicate = this.findDuplicate(title, artist)
     if (duplicate) {
@@ -845,9 +879,8 @@ export class LibraryService extends EventEmitter {
     }
     if (!done) throw new Error('Could not create a cover from that source')
     const oldCover = join(dir, 'cover.png')
+    await replaceFileAtomically(tmp, target)
     if (existsSync(oldCover)) rmSync(oldCover, { force: true })
-    if (existsSync(target)) rmSync(target, { force: true })
-    await rename(tmp, target)
     this.cache.entries[id] = {
       ...(this.cache.entries[id] ?? {
         audioMtimeMs: 0,
@@ -889,8 +922,7 @@ export class LibraryService extends EventEmitter {
       rmSync(tmp, { force: true })
       throw new Error('The replacement MP3 is larger than the 64 MB limit')
     }
-    rmSync(target, { force: true })
-    await rename(tmp, target)
+    await replaceFileAtomically(tmp, target)
     const audioStat = statSync(target)
     this.cache.entries[id] = {
       audioMtimeMs: audioStat.mtimeMs,

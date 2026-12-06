@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, HardDrive, Usb } from 'lucide-react'
+import { MAX_SONGS } from '../../../shared/limits'
 import type { AppSettings, LibrarySnapshot, UsbExportState } from '../../../shared/types'
 import { Badge, Button, Checkbox, Panel, ProgressBar } from '../components/ui'
 import { Cover } from '../components/Cover'
@@ -23,6 +24,9 @@ export function UsbScreen({
   const readySongs = library?.songs.filter((song) => song.status !== 'invalid') ?? []
   const invalidCount = (library?.songs.length ?? 0) - readySongs.length
   const active = Boolean(transfer?.active)
+  // A USB drive holds at most MAX_SONGS songs, so never preselect more.
+  const overLimit = selectedIds.size > MAX_SONGS
+  const hiddenByLimit = Math.max(0, readySongs.length - MAX_SONGS)
   const targetPath = driveRoot
     ? `${driveRoot.replace(/[\\/]+$/g, '')}\\data\\leonida\\player`
     : ''
@@ -30,7 +34,14 @@ export function UsbScreen({
   useEffect(() => {
     if (!library || initializedSelection.current) return
     initializedSelection.current = true
-    setSelectedIds(new Set(library.songs.filter((song) => song.status !== 'invalid').map((song) => song.id)))
+    setSelectedIds(
+      new Set(
+        library.songs
+          .filter((song) => song.status !== 'invalid')
+          .slice(0, MAX_SONGS)
+          .map((song) => song.id)
+      )
+    )
   }, [library])
 
   useEffect(() => {
@@ -99,7 +110,9 @@ export function UsbScreen({
           <Button
             variant="primary"
             loading={active}
-            disabled={!driveRoot || !selectedIds.size || !readySongs.length || library?.scanning}
+            disabled={
+              !driveRoot || !selectedIds.size || !readySongs.length || library?.scanning || overLimit
+            }
             onClick={() => void prepare()}
           >
             <HardDrive className="h-4 w-4" />
@@ -114,6 +127,15 @@ export function UsbScreen({
           </Button>
           {driveRoot ? <Badge tone="good">{t('Drive selected')}</Badge> : <Badge tone="neutral">{t('No drive selected')}</Badge>}
           {invalidCount ? <Badge tone="warn">{t('{count} invalid song(s) excluded', { count: invalidCount })}</Badge> : null}
+          {overLimit ? (
+            <Badge tone="bad">
+              {t('Select at most {count} songs per drive', { count: MAX_SONGS })}
+            </Badge>
+          ) : hiddenByLimit ? (
+            <Badge tone="warn">
+              {t('{count} more song(s) do not fit on one drive', { count: hiddenByLimit })}
+            </Badge>
+          ) : null}
         </div>
 
         {targetPath ? (
@@ -179,7 +201,7 @@ export function UsbScreen({
               size="sm"
               variant="ghost"
               disabled={active || !readySongs.length}
-              onClick={() => setSelectedIds(new Set(readySongs.map((song) => song.id)))}
+              onClick={() => setSelectedIds(new Set(readySongs.slice(0, MAX_SONGS).map((song) => song.id)))}
             >
               {t('Select all')}
             </Button>
