@@ -73,6 +73,7 @@ function AppShell(): React.JSX.Element {
   const theme = settings?.theme ?? 'gallery'
   const language = settings?.language ?? 'en'
   const settingsRef = useRef<AppSettings | null>(null)
+  const remoteRef = useRef<RemoteSnapshot | null>(null)
   const remoteBusyRef = useRef(false)
   const dragDepth = useRef(0)
   const updateNoticeShown = useRef(false)
@@ -84,6 +85,10 @@ function AppShell(): React.JSX.Element {
     settingsRef.current = settings
     if (settings) applyTheme(settings.theme)
   }, [settings])
+
+  useEffect(() => {
+    remoteRef.current = remote
+  }, [remote])
 
   useEffect(() => {
     if (!isGalleryTheme(theme)) {
@@ -264,7 +269,14 @@ function AppShell(): React.JSX.Element {
       }),
       window.api.on('transfer:changed', (payload) => setTransfer(payload as TransferState)),
       window.api.on('update:changed', (payload) => setUpdate(payload as UpdateState)),
-      window.api.on('ftp:changed', () => {
+      window.api.on('ftp:changed', (payload) => {
+        const reason = (payload as { reason?: string } | null)?.reason
+        const current = remoteRef.current
+        const connected = Boolean(current && !current.error && current.lastScanAt)
+        // A local rescan, import or edit cannot change what is on the PS5, and
+        // the remote library is only rescanned in the background while the PS5
+        // is actually connected. The PS5 screen can still connect on demand.
+        if (reason !== 'remote' || !connected) return
         // Transfers and imports can fire many events in a row; coalesce them.
         if (timer !== null) window.clearTimeout(timer)
         timer = window.setTimeout(() => {
