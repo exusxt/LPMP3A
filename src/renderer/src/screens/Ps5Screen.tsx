@@ -21,6 +21,7 @@ import {
   WifiOff
 } from 'lucide-react'
 import { MAX_SONGS, describeFtpError, formatBytes } from '../../../shared/limits'
+import { isRemoteConnected } from '../../../shared/remote'
 import { compareLibraries, getSyncUploadIds } from '../../../shared/compare'
 import type {
   AppSettings,
@@ -106,7 +107,7 @@ export function Ps5Screen({
 
   const songs = library?.songs ?? []
   const remoteSongs = remote?.songs ?? []
-  const connected = Boolean(remote && !remote.error && remote.lastScanAt)
+  const connected = isRemoteConnected(remote)
   const remoteError = remote?.error ?? null
   const localReady = songs.filter((song) => song.status !== 'invalid')
   const freeSlots = Math.max(0, MAX_SONGS - remoteSongs.length)

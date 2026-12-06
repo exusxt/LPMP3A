@@ -188,6 +188,8 @@ export interface RemoteSnapshot {
   songs: RemoteSong[]
   error: string | null
   lastScanAt: number | null
+  /** Set only by a live scan in this session; restored caches keep it false. */
+  live: boolean
 }
 
 export type CompareStatus = 'local-only' | 'remote-only' | 'different' | 'synced'

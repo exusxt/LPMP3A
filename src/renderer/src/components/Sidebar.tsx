@@ -1,6 +1,7 @@
 /** Primary navigation rail with live library/engine/PS5 status. */
 
 import { DownloadCloud, Gamepad2, HardDrive, Home, LibraryBig, Settings, Wifi, WifiOff, Wrench } from 'lucide-react'
+import { isRemoteConnected } from '../../../shared/remote'
 import type { AppInfo, EngineStatus, LibrarySnapshot, RemoteSnapshot } from '../../../shared/types'
 import { cn } from '../theme'
 import { Badge } from './ui'
@@ -38,7 +39,7 @@ export function Sidebar({
   const readyCount = library?.songs.filter((song) => song.status !== 'invalid').length ?? 0
   const engineReady = Boolean(engine?.ffmpeg.installed)
   const ytdlpReady = Boolean(engine?.ytdlp.installed)
-  const remoteConnected = Boolean(remote && !remote.error && remote.lastScanAt)
+  const remoteConnected = isRemoteConnected(remote)
 
   return (
     <aside className="flex w-[228px] shrink-0 flex-col border-r border-lp-border/70 bg-lp-panel2/50 backdrop-blur">

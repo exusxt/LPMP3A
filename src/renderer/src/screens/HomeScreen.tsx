@@ -18,6 +18,7 @@ import {
   WifiOff
 } from 'lucide-react'
 import { MAX_SONGS, formatBytes } from '../../../shared/limits'
+import { isRemoteConnected } from '../../../shared/remote'
 import type { AppSettings, EngineStatus, LibrarySnapshot, RemoteSnapshot } from '../../../shared/types'
 import type { Screen } from '../components/Sidebar'
 import { Badge, Button, Panel } from '../components/ui'
@@ -50,7 +51,7 @@ export function HomeScreen({
   const ready = songs.filter((song) => song.status === 'ready').length
   const attention = songs.filter((song) => song.status !== 'ready').length
   const remoteSongs = remote?.songs.length ?? 0
-  const connected = Boolean(remote && !remote.error && remote.lastScanAt)
+  const connected = isRemoteConnected(remote)
   const recent = songs.slice(0, 5)
   const engineReady = Boolean(engine?.ffmpeg.installed)
 
