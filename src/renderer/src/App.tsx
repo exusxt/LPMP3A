@@ -19,6 +19,7 @@ import type {
   UpdateState
 } from '../../shared/types'
 import { formatBytes } from '../../shared/limits'
+import { isRemoteConnected } from '../../shared/remote'
 import { applyTheme, isGalleryTheme } from './theme'
 import { BACKGROUNDS } from './backgrounds'
 import { ToastProvider, useToast } from './components/toast'
@@ -144,7 +145,8 @@ function AppShell(): React.JSX.Element {
           root: ftp.remoteRoot,
           songs: [],
           error: error instanceof Error ? error.message : String(error),
-          lastScanAt: Date.now()
+          lastScanAt: null,
+          live: false
         }
         setRemote(snapshot)
         return snapshot
@@ -272,7 +274,7 @@ function AppShell(): React.JSX.Element {
       window.api.on('ftp:changed', (payload) => {
         const reason = (payload as { reason?: string } | null)?.reason
         const current = remoteRef.current
-        const connected = Boolean(current && !current.error && current.lastScanAt)
+        const connected = isRemoteConnected(current)
         // A local rescan, import or edit cannot change what is on the PS5, and
         // the remote library is only rescanned in the background while the PS5
         // is actually connected. The PS5 screen can still connect on demand.
@@ -361,7 +363,7 @@ function AppShell(): React.JSX.Element {
   const activeDownloads = downloads.filter((job) =>
     ['downloading', 'processing', 'queued', 'probing'].includes(job.status)
   ).length
-  const remoteConnected = Boolean(remote && !remote.error && remote.lastScanAt)
+  const remoteConnected = isRemoteConnected(remote)
   const engineReady = Boolean(engine?.ffmpeg.installed)
   const onboarding = Boolean(settings && !settings.onboarded)
   const heading = {

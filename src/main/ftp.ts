@@ -172,7 +172,9 @@ export class FtpService extends EventEmitter {
               root: parsed.root,
               songs: parsed.songs,
               error: null,
-              lastScanAt: parsed.lastScanAt ?? null
+              lastScanAt: parsed.lastScanAt ?? null,
+              // A snapshot read from disk is not a live connection.
+              live: false
             }
           }
         }
@@ -387,7 +389,8 @@ export class FtpService extends EventEmitter {
         root: config.remoteRoot,
         songs,
         error: null,
-        lastScanAt: Date.now()
+        lastScanAt: Date.now(),
+        live: true
       }
       this.saveCached(snapshot)
       return snapshot
@@ -399,7 +402,8 @@ export class FtpService extends EventEmitter {
         root: config.remoteRoot,
         songs: cached && cached.root === config.remoteRoot ? cached.songs : [],
         error: message,
-        lastScanAt: cached?.lastScanAt ?? null
+        lastScanAt: cached?.lastScanAt ?? null,
+        live: false
       }
     } finally {
       client?.close()
