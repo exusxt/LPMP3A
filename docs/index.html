@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>LPMP3A — Leonida Player MP3 Assistant</title>
+<meta name="description" content="LPMP3A is a Windows desktop app that prepares, manages and deploys your music library for the Leonida Player mod on PlayStation 5." />
+<link rel="icon" type="image/png" href="icon.png" />
+<style>
+  :root {
+    --bg: #070b16;
+    --panel: rgba(17, 26, 48, 0.68);
+    --panel2: rgba(14, 21, 38, 0.60);
+    --border: #223052;
+    --borderlight: #2e3f6b;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --good: #34d399;
+    --text: #e2e8f0;
+    --muted: #8b98b8;
+    --radius: 14px;
+    --max: 960px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+      radial-gradient(900px 520px at 95% 5%, rgba(167, 139, 250, 0.12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font: 16px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font: 0.92em/1.5 ui-monospace, "Cascadia Code", Consolas, monospace;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 1px 6px;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+  pre {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    overflow-x: auto;
+  }
+  pre code { background: none; border: 0; padding: 0; }
+
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    backdrop-filter: blur(10px);
+    background: rgba(7, 11, 22, 0.78);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav { display: flex; align-items: center; gap: 14px; padding: 12px 20px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; letter-spacing: 0.02em; }
+  .brand img { width: 30px; height: 30px; border-radius: 7px; }
+  .nav .links { margin-left: auto; display: flex; gap: 18px; flex-wrap: wrap; }
+  .nav .links a { color: var(--muted); font-size: 14.5px; }
+  .nav .links a:hover { color: var(--text); text-decoration: none; }
+
+  .hero { padding: 72px 0 40px; text-align: center; }
+  .hero h1 {
+    margin: 0 0 12px;
+    font-size: clamp(30px, 5vw, 52px);
+    line-height: 1.15;
+    letter-spacing: -0.015em;
+    background: linear-gradient(100deg, var(--text) 30%, var(--accent) 70%, var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .hero p.sub { margin: 0 auto 26px; max-width: 680px; color: var(--muted); font-size: 19px; }
+  .cta { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block;
+    padding: 12px 26px;
+    border-radius: 12px;
+    font-weight: 650;
+    font-size: 16px;
+    border: 1px solid transparent;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-1px); }
+  .btn.primary {
+    background: linear-gradient(120deg, var(--accent), var(--accent2));
+    color: #0b1226;
+    box-shadow: 0 10px 30px rgba(56, 189, 248, 0.28);
+  }
+  .btn.secondary { background: var(--panel2); border-color: var(--borderlight); color: var(--text); }
+  .badge-row { margin: 22px 0 0; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 13px; color: var(--muted);
+    background: var(--panel2); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 999px;
+  }
+  .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+
+  .shot {
+    margin: 44px auto 0;
+    border: 1px solid var(--borderlight);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 30px 80px rgba(3, 6, 14, 0.55), 0 0 60px rgba(56, 189, 248, 0.12);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+
+  section { padding: 46px 0 8px; }
+  h2 {
+    font-size: 27px;
+    letter-spacing: -0.01em;
+    margin: 0 0 16px;
+    scroll-margin-top: 72px;
+  }
+  h3 { font-size: 18px; margin: 24px 0 8px; }
+
+  .grid { display: grid; gap: 14px; }
+  .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+  .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 20px 18px;
+    backdrop-filter: blur(6px);
+  }
+  .card h3 { margin: 0 0 8px; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .card .ico { font-size: 22px; line-height: 1; display: block; margin-bottom: 10px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+  tr:last-child td { border-bottom: 0; }
+  .table-wrap {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 6px 12px;
+    overflow-x: auto;
+  }
+
+  ol.steps { padding-left: 20px; }
+  ol.steps li { margin-bottom: 10px; }
+
+  details {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+  }
+  details[open] { background: var(--panel2); }
+  summary { cursor: pointer; font-weight: 620; }
+  details p { color: var(--muted); margin-bottom: 0; }
+
+  .disclaimer {
+    margin: 40px 0;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent2);
+    border-radius: 10px;
+    background: var(--panel2);
+    color: var(--muted);
+    font-size: 14.5px;
+  }
+
+  footer {
+    margin-top: 56px;
+    border-top: 1px solid var(--border);
+    padding: 28px 0 44px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  footer .foot { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+
+  @media (max-width: 720px) {
+    .grid.cols-2, .grid.cols-3 { grid-template-columns: 1fr; }
+    .nav .links { display: none; }
+    .hero { padding: 48px 0 28px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="#"><img src="icon.png" alt="" /> LPMP3A</a>
+    <nav class="links">
+      <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
+      <a href="#install">Install</a>
+      <a href="#format">Library format</a>
+      <a href="#troubleshooting">Troubleshooting</a>
+      <a href="#development">Development</a>
+      <a href="https://github.com/exusxt/LPMP3A">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>Leonida Player MP3 Assistant</h1>
+      <p class="sub">
+        A Windows desktop app for people who want their own music on the PS5 without
+        fighting folder names, MP3 limits or FTP clients. Import what you own, download
+        new tracks, fix covers and metadata, then send a perfectly formatted library over FTP.
+      </p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/exusxt/LPMP3A/releases/latest">Download latest release</a>
+        <a class="btn secondary" href="https://github.com/exusxt/LPMP3A">View source on GitHub</a>
+      </div>
+      <div class="badge-row">
+        <span class="badge"><span class="dot"></span> VirusTotal scans clean (setup &amp; portable)</span>
+        <span class="badge"><span class="dot"></span> Windows 10 / 11 x64</span>
+        <span class="badge"><span class="dot"></span> No account. No telemetry.</span>
+      </div>
+
+      <div class="shot">
+        <img src="readme.webp" alt="LPMP3A application window" />
+      </div>
+    </div>
+
+    <section id="features">
+      <h2>What it does</h2>
+      <div class="grid cols-3">
+        <div class="card">
+          <span class="ico">🎵</span>
+          <h3>Import local music</h3>
+          <p>MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF, ALAC, APE, WV and audio inside MP4/WebM/MKV containers.</p>
+        </div>
+        <div class="card">
+          <span class="ico">⚡</span>
+          <h3>Convert automatically</h3>
+          <p>Every song becomes a 320&nbsp;kbps MP3 with automatic bitrate step-down so each file stays under the 64&nbsp;MB Leonida limit.</p>
+        </div>
+        <div class="card">
+          <span class="ico">🔗</span>
+          <h3>Download from links</h3>
+          <p>Paste any URL supported by yt-dlp. Single tracks and playlists, with a selectable queue, progress, pause, cancel and retry.</p>
+        </div>
+        <div class="card">
+          <span class="ico">🖼️</span>
+          <h3>Always have cover art</h3>
+          <p>Embedded artwork, source thumbnails, online matches (iTunes, then Deezer) or a generated gradient cover in the app's style.</p>
+        </div>
+        <div class="card">
+          <span class="ico">📝</span>
+          <h3>Fix metadata</h3>
+          <p>Edit title and artist, replace the audio file, rename the song folder and preview the MP3 inside the app.</p>
+        </div>
+        <div class="card">
+          <span class="ico">✅</span>
+          <h3>Validate before uploading</h3>
+          <p>Live checks for missing files, oversized MP3s, progressive or oversized covers, invalid names and the 256-song PS5 capacity.</p>
+        </div>
+        <div class="card">
+          <span class="ico">📺</span>
+          <h3>Sync with the PS5 over FTP</h3>
+          <p>Test the connection, browse the remote library, compare local vs remote, upload/download songs and delete only after explicit confirmation.</p>
+        </div>
+        <div class="card">
+          <span class="ico">🧭</span>
+          <h3>Stay friendly</h3>
+          <p>A first-run wizard, plain-language errors, diagnostic logs and a portable build for people who do not want an installer.</p>
+        </div>
+        <div class="card">
+          <span class="ico">🧰</span>
+          <h3>Managed audio engine</h3>
+          <p>No Python or ffmpeg install needed. LPMP3A downloads ffmpeg, ffprobe and yt-dlp into its own app-data folder.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="screens">
+      <h2>Screens</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Screen</th><th>What it is for</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Home</strong></td><td>Big actions, library health, PS5 connection and capacity, recently added songs.</td></tr>
+            <tr><td><strong>Library</strong></td><td>Search, filter, grid/list views, song details, covers, preview, batch upload and delete.</td></tr>
+            <tr><td><strong>Downloads</strong></td><td>Probe a link, choose playlist tracks, follow the queue and retry failures.</td></tr>
+            <tr><td><strong>PS5</strong></td><td>FTP connection, remote library, local/remote comparison and transfer progress.</td></tr>
+            <tr><td><strong>Settings</strong></td><td>Themes, library folder, MP3 quality, cover lookup, audio engine, updates and logs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="shot" style="margin-top:20px">
+        <img src="preview.png" alt="LPMP3A screens preview" />
+      </div>
+    </section>
+
+    <section id="install">
+      <h2>Install</h2>
+      <ol class="steps">
+        <li>Download <code>LPMP3A-Setup-&lt;version&gt;.exe</code> from the <a href="https://github.com/exusxt/LPMP3A/releases">Releases page</a>.</li>
+        <li>Run the installer. There is also a portable <code>LPMP3A-&lt;version&gt;-x64.exe</code> if you prefer no installation.</li>
+        <li>Because the build is unsigned, Windows SmartScreen may show <em>“Windows protected your PC”</em>. Choose <strong>More info → Run anyway</strong>.</li>
+      </ol>
+
+      <h3>Requirements</h3>
+      <ul>
+        <li><strong>Windows 10 or 11 (64-bit)</strong>. On Windows on ARM it runs through the built-in x64 emulation.</li>
+        <li><strong>A PlayStation 5 running Leonida Player</strong> with an FTP server available (port <code>2121</code> by default).</li>
+        <li><strong>Internet access</strong> for cover lookup, downloads and the managed audio engine. Local imports and FTP transfers work offline once the engine is installed.</li>
+      </ul>
+
+      <h3>First run</h3>
+      <ol class="steps">
+        <li><strong>Choose a library folder.</strong> Default <code>%USERPROFILE%\Music\Leonida Player</code>. Your source files are never moved or deleted.</li>
+        <li><strong>Install the audio engine.</strong> ffmpeg + ffprobe are required; yt-dlp is optional and only needed for downloads.</li>
+        <li><strong>Connect your PS5 (optional).</strong> Enter the PS5 IP address. Port <code>2121</code>, empty username and empty password work on a standard PS5 FTP server.</li>
+      </ol>
+    </section>
+
+    <section id="format">
+      <h2>Leonida library format</h2>
+      <p>LPMP3A writes exactly the folder layout Leonida Player reads:</p>
+<pre><code>%USERPROFILE%\Music\Leonida Player\
+  Vice Nights\
+    song.mp3      required, 64 MB maximum
+    cover.jpg     JPEG or PNG, 2048×2048 maximum, baseline JPEG
+    info.json     {"title": "Vice Nights", "artist": "Lucia"}</code></pre>
+      <p>On the PS5 the same folders live in <code>/data/leonida/player</code> by default. Loose MP3s named <code>Artist - Title.mp3</code> are also recognised and supported.</p>
+
+      <h3>Limits enforced by the app</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Limit</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Songs on the PS5</td><td>256 maximum; uploads are blocked at the limit with an explanation</td></tr>
+            <tr><td>MP3 file size</td><td>64 MB maximum; conversion steps the bitrate down automatically</td></tr>
+            <tr><td>Cover size</td><td>2048×2048 maximum, JPEG or PNG</td></tr>
+            <tr><td>Progressive JPEG</td><td>Rejected; covers are re-saved as baseline JPEG</td></tr>
+            <tr><td>Names</td><td>No <code>/ \ : * ? &lt; &gt; |</code> characters in folder or file names</td></tr>
+            <tr><td>Title / artist</td><td>Required; a placeholder is used only until you edit the song</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="ps5">
+      <h2>Connecting the PS5</h2>
+      <ol class="steps">
+        <li>Start the FTP server on your PS5. The standard port is <strong>2121</strong>.</li>
+        <li>On the <strong>PS5</strong> screen enter the PS5 IP address. Leave username and password empty unless your server requires them.</li>
+        <li>Press <strong>Test &amp; connect</strong>. LPMP3A creates <code>/data/leonida/player</code> if needed and loads the remote library.</li>
+        <li>Use <strong>Compare</strong> to see only-local, only-on-PS5, different and in-sync songs, then upload what you need.</li>
+      </ol>
+      <p>
+        Transfers are sequential and atomic: audio is written to a temporary name and renamed only
+        after it is complete, <code>info.json</code> is uploaded last, and deletions are never
+        automatic — you select the songs and confirm the prompt.
+      </p>
+    </section>
+
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <details>
+        <summary>The audio engine is not installed</summary>
+        <p>Open <strong>Settings → Audio engine</strong> and install ffmpeg. If the download fails, check your internet connection, VPN or proxy, then press <strong>Refresh</strong>. Details are written to the log file.</p>
+      </details>
+      <details>
+        <summary>The PS5 will not connect</summary>
+        <p>Confirm the PS5 and the PC are on the same network, check the IP in the PS5 network settings, and try port <code>2121</code> (or <code>21</code>). Leave username and password empty for anonymous access, and make sure no firewall rule blocks the PC. <strong>Test &amp; connect</strong> reports timeouts, refused connections and login errors separately.</p>
+      </details>
+      <details>
+        <summary>Upload fails or the song does not appear</summary>
+        <p>The PS5 may already have 256 songs, the song may not be marked <strong>Ready</strong>, or the cover is over 2048×2048 / progressive JPEG. Re-run <strong>Test &amp; connect</strong> and <strong>Refresh library</strong>.</p>
+      </details>
+      <details>
+        <summary>The window is blank or the app does not start</summary>
+        <p>Open <code>%APPDATA%\LPMP3A\logs\lpmp3a.log</code> and check the last lines. If the app is stuck, close it from Task Manager, rename the <code>%APPDATA%\LPMP3A</code> folder to keep a backup, and start again.</p>
+      </details>
+      <details>
+        <summary>SmartScreen warning</summary>
+        <p>Unsigned Windows apps trigger SmartScreen. Choose <strong>More info → Run anyway</strong> if you trust the release. Code signing is not currently configured.</p>
+      </details>
+    </section>
+
+    <section id="development">
+      <h2>Development</h2>
+      <p>
+        LPMP3A is open source (MIT) and built with Electron, React, Vite and Tailwind.
+        See <a href="https://github.com/exusxt/LPMP3A/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>
+        to add a translation or a patch.
+      </p>
+<pre><code>npm install          # install dependencies
+npm run dev          # run the app with hot reload
+npm run typecheck    # typecheck main, preload and renderer
+npm test             # run the Vitest unit tests
+npm run dist:win     # build and package NSIS + portable artifacts</code></pre>
+
+      <div class="disclaimer">
+        LPMP3A is an unofficial community tool. It is not affiliated with Sony, PlayStation,
+        Rockstar Games or the Leonida Player developers. Only download content you own or are
+        allowed to use; the app does not bypass DRM.
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div>LPMP3A — Leonida Player MP3 Assistant · MIT License</div>
+    <div>
+      <a href="https://github.com/exusxt/LPMP3A">GitHub</a> ·
+      <a href="https://github.com/exusxt/LPMP3A/releases">Releases</a> ·
+      <a href="https://github.com/exusxt/LPMP3A/blob/main/CHANGELOG.md">Changelog</a> ·
+      <a href="https://github.com/exusxt/LPMP3A/blob/main/LICENSE">License</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
