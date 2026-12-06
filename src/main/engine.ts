@@ -7,15 +7,35 @@
 
 import { EventEmitter, once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs'
+import {
+  chmodSync,
+  copyFileSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync
+} from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
 import type { BinaryProgress, EngineStatus } from '../shared/types'
 import { log } from './logger'
 
-const YTDLP_URL = 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
-const FFMPEG_URL =
-  'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip'
+const IS_WINDOWS = process.platform === 'win32'
+const IS_MAC = process.platform === 'darwin'
+const MAC_ARCH = process.arch === 'arm64' ? 'arm64' : 'x64'
+const EXE = IS_WINDOWS ? '.exe' : ''
+
+const YTDLP_URL = IS_WINDOWS
+  ? 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe'
+  : 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos'
+
+// macOS static builds: one binary per tool, published per architecture.
+const FFMPEG_URL = IS_WINDOWS
+  ? 'https://github.com/BtbN/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip'
+  : `https://github.com/descriptinc/ffmpeg-ffprobe-static/releases/latest/download/ffmpeg-darwin-${MAC_ARCH}`
+const FFPROBE_URL = `https://github.com/descriptinc/ffmpeg-ffprobe-static/releases/latest/download/ffprobe-darwin-${MAC_ARCH}`
 
 /** Reads the latest yt-dlp tag from the GitHub release redirect. */
 async function latestYtdlpVersion(): Promise<string | null> {
@@ -44,24 +64,24 @@ function engineRoot(): string {
 }
 
 export function ytdlpPath(): string {
-  return join(engineRoot(), 'yt-dlp.exe')
+  return join(engineRoot(), `yt-dlp${EXE}`)
 }
 
 export function ffmpegDir(): string {
   return join(engineRoot(), 'ffmpeg')
 }
 
-/** The directory that actually contains ffmpeg.exe and ffprobe.exe. */
+/** The directory that actually contains the ffmpeg and ffprobe binaries. */
 export function ffmpegBinDir(): string {
   return join(ffmpegDir(), 'bin')
 }
 
 export function ffmpegPath(): string {
-  return join(ffmpegDir(), 'bin', 'ffmpeg.exe')
+  return join(ffmpegDir(), 'bin', `ffmpeg${EXE}`)
 }
 
 export function ffprobePath(): string {
-  return join(ffmpegDir(), 'bin', 'ffprobe.exe')
+  return join(ffmpegDir(), 'bin', `ffprobe${EXE}`)
 }
 
 /** Runs a process and collects its output. Never throws for a non-zero exit. */
@@ -288,6 +308,7 @@ export class EngineService extends EventEmitter {
       if (size < 1_000_000) throw new Error('The yt-dlp download looks incomplete')
       if (existsSync(target)) rmSync(target, { force: true })
       copyFileSync(tmp, target)
+      if (!IS_WINDOWS) chmodSync(target, 0o755)
       rmSync(tmp, { force: true })
       this.progress({ kind: 'ytdlp', phase: 'verify', percent: 100, message: 'yt-dlp installed' })
       this.verified = false
@@ -310,53 +331,80 @@ export class EngineService extends EventEmitter {
     this.status.ffmpeg = { ...this.status.ffmpeg, busy: true, error: null }
     this.emit('changed', this.getStatus())
     const root = engineRoot()
-    const zip = join(root, 'ffmpeg-download.zip')
-    const extractDir = join(root, 'ffmpeg-extract')
+    const binDir = join(ffmpegDir(), 'bin')
     try {
       mkdirSync(root, { recursive: true })
-      if (existsSync(zip)) rmSync(zip, { force: true })
-      if (existsSync(extractDir)) rmSync(extractDir, { recursive: true, force: true })
-      await downloadFile(FFMPEG_URL, zip, (done, total) => {
+      mkdirSync(binDir, { recursive: true })
+      if (IS_MAC) {
+        // macOS builds ship as two standalone binaries instead of an archive.
+        const ffmpegTmp = join(binDir, 'ffmpeg.download')
+        const ffprobeTmp = join(binDir, 'ffprobe.download')
+        const report =
+          (name: string) =>
+          (done: number, total: number): void => {
+            this.progress({
+              kind: 'ffmpeg',
+              phase: 'download',
+              percent: total ? Math.min(99, Math.round((done / total) * 100)) : 0,
+              message: `Downloading ${name} (${(done / 1024 / 1024).toFixed(0)} MB)`
+            })
+          }
+        await downloadFile(FFMPEG_URL, ffmpegTmp, report('ffmpeg'))
+        await downloadFile(FFPROBE_URL, ffprobeTmp, report('ffprobe'))
+        if (statSync(ffmpegTmp).size < 10_000_000 || statSync(ffprobeTmp).size < 10_000_000) {
+          throw new Error('The ffmpeg download looks incomplete')
+        }
+        copyFileSync(ffmpegTmp, ffmpegPath())
+        copyFileSync(ffprobeTmp, ffprobePath())
+        chmodSync(ffmpegPath(), 0o755)
+        chmodSync(ffprobePath(), 0o755)
+        rmSync(ffmpegTmp, { force: true })
+        rmSync(ffprobeTmp, { force: true })
+      } else {
+        const zip = join(root, 'ffmpeg-download.zip')
+        const extractDir = join(root, 'ffmpeg-extract')
+        if (existsSync(zip)) rmSync(zip, { force: true })
+        if (existsSync(extractDir)) rmSync(extractDir, { recursive: true, force: true })
+        await downloadFile(FFMPEG_URL, zip, (done, total) => {
+          this.progress({
+            kind: 'ffmpeg',
+            phase: 'download',
+            percent: total ? Math.min(99, Math.round((done / total) * 100)) : 0,
+            message: `Downloading ffmpeg (${(done / 1024 / 1024).toFixed(0)} MB)`
+          })
+        })
         this.progress({
           kind: 'ffmpeg',
-          phase: 'download',
-          percent: total ? Math.min(99, Math.round((done / total) * 100)) : 0,
-          message: `Downloading ffmpeg (${(done / 1024 / 1024).toFixed(0)} MB)`
+          phase: 'extract',
+          percent: 0,
+          message: 'Extracting ffmpeg…'
         })
-      })
-      this.progress({
-        kind: 'ffmpeg',
-        phase: 'extract',
-        percent: 0,
-        message: 'Extracting ffmpeg…'
-      })
-      mkdirSync(extractDir, { recursive: true })
-      const script = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
-      const result = await runCapture(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-Command', script],
-        600_000
-      )
-      if (result.code !== 0) {
-        throw new Error(result.stderr.trim() || 'Could not extract the ffmpeg archive')
+        mkdirSync(extractDir, { recursive: true })
+        const script = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${extractDir.replace(/'/g, "''")}' -Force`
+        const result = await runCapture(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', script],
+          600_000
+        )
+        if (result.code !== 0) {
+          throw new Error(result.stderr.trim() || 'Could not extract the ffmpeg archive')
+        }
+        this.progress({
+          kind: 'ffmpeg',
+          phase: 'extract',
+          percent: 70,
+          message: 'Installing ffmpeg binaries…'
+        })
+        const foundFfmpeg = findFile(extractDir, 'ffmpeg.exe')
+        const foundFfprobe = findFile(extractDir, 'ffprobe.exe')
+        if (!foundFfmpeg || !foundFfprobe) {
+          throw new Error('The downloaded archive did not contain ffmpeg/ffprobe')
+        }
+        copyFileSync(foundFfmpeg, ffmpegPath())
+        copyFileSync(foundFfprobe, ffprobePath())
+        rmSync(zip, { force: true })
+        rmSync(extractDir, { recursive: true, force: true })
       }
-      this.progress({
-        kind: 'ffmpeg',
-        phase: 'extract',
-        percent: 70,
-        message: 'Installing ffmpeg binaries…'
-      })
-      const foundFfmpeg = findFile(extractDir, 'ffmpeg.exe')
-      const foundFfprobe = findFile(extractDir, 'ffprobe.exe')
-      if (!foundFfmpeg || !foundFfprobe) {
-        throw new Error('The downloaded archive did not contain ffmpeg/ffprobe')
-      }
-      const binDir = join(ffmpegDir(), 'bin')
-      mkdirSync(binDir, { recursive: true })
-      copyFileSync(foundFfmpeg, ffmpegPath())
-      copyFileSync(foundFfprobe, ffprobePath())
-      rmSync(zip, { force: true })
-      rmSync(extractDir, { recursive: true, force: true })
       this.progress({ kind: 'ffmpeg', phase: 'verify', percent: 100, message: 'ffmpeg installed' })
       this.verified = false
       await this.refresh(true)

@@ -1,11 +1,10 @@
 # LPMP3A
 
-[![VirusTotal: portable scan](https://img.shields.io/badge/VirusTotal-Portable%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/04197f329b66e030af7980c39019968999a1ece6005e826ce27901e4fd3618a7?nocache=1)
-[![VirusTotal: setup scan](https://img.shields.io/badge/VirusTotal-Setup%20scan%20clean-2ea44f?logo=virustotal&logoColor=white)](https://www.virustotal.com/gui/file/01354782f91539d95a34fb0c8924ad112ba5e16bfeae6e2b208716825045f7cd?nocache=1)
-
 **Leonida Player MP3 Assistant** — prepare, manage and deploy your music library for Leonida Player mod on PlayStation 5.
 
-LPMP3A is a Windows desktop app for people who want their own music on the PS5 without fighting folder names, MP3 limits or FTP clients. Import what you already own, download new tracks, fix covers and metadata, then send a perfectly formatted library over FTP.
+> **macOS branch.** This branch builds the Apple Silicon (arm64) macOS app. The Windows build lives on [`main`](https://github.com/exusxt/LPMP3A/tree/main) and the Linux build on [`linux`](https://github.com/exusxt/LPMP3A/tree/linux).
+
+LPMP3A is a macOS desktop app for people who want their own music on the PS5 without fighting folder names, MP3 limits or FTP clients. Import what you already own, download new tracks, fix covers and metadata, then send a perfectly formatted library over FTP.
 
 > LPMP3A is an unofficial community tool. It is not affiliated with Sony, PlayStation, Rockstar Games or the Leonida Player developers.
 
@@ -40,22 +39,22 @@ LPMP3A is a Windows desktop app for people who want their own music on the PS5 w
 
 ## Requirements
 
-- **Windows 10 or 11 (64-bit)**. The build targets x64; on Windows on ARM it runs through the built-in x64 emulation.
+- **macOS 13 or newer on Apple Silicon (arm64)**. Intel Macs are not built; run the Windows/Linux builds instead or build from source.
 - **A PlayStation 5 running Leonida Player** with an FTP server available. The app defaults to port **2121**, which is the usual PS5 FTP port.
 - **Internet access** for cover lookup, downloads and the managed audio engine. Local imports and FTP transfers work offline once the engine is installed.
-- **No Python or ffmpeg install is required.** LPMP3A downloads ffmpeg/ffprobe and yt-dlp into its own app-data folder.
+- **No Python or ffmpeg install is required.** LPMP3A downloads ffmpeg/ffprobe and yt-dlp into `~/Library/Application Support/LPMP3A/engine`.
 
 ## Install
 
-1. Download `LPMP3A-Setup-<version>.exe` from [Releases](https://github.com/exusxt/LPMP3A/releases).
-2. Run the installer. There is also a portable `LPMP3A-<version>-x64.exe` if you prefer no installation.
-3. Because the build is unsigned, Windows SmartScreen may show **“Windows protected your PC”**. Choose **More info → Run anyway**. The installer is built from this repository by GitHub Actions.
+1. Download `LPMP3A-<version>-arm64.dmg` from [Releases](https://github.com/exusxt/LPMP3A/releases) and drag **LPMP3A** into Applications.
+2. Because the build is unsigned, macOS Gatekeeper may block the first launch. Open **System Settings → Privacy & Security**, click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/LPMP3A.app`.
+3. The `LPMP3A-<version>-arm64.zip` is the archive used by the update checker.
 
 ## First run
 
 The setup wizard takes about a minute:
 
-1. **Choose a library folder.** The default is `%USERPROFILE%\Music\Leonida Player`. A new folder is created if needed; your source files are never moved or deleted.
+1. **Choose a library folder.** The default is `~/Music/Leonida Player`. A new folder is created if needed; your source files are never moved or deleted.
 2. **Install the audio engine.** ffmpeg + ffprobe are required. yt-dlp is optional and only needed for downloads.
 3. **Connect your PS5 (optional).** Enter the PS5 IP address. Port `2121`, an empty username and an empty password work on a standard PS5 FTP server. The wizard tests the connection and can be skipped.
 
@@ -66,8 +65,8 @@ Everything can be changed later in **Settings** or on the **PS5** screen. The wi
 LPMP3A uses the folder layout Leonida Player reads:
 
 ```
-%USERPROFILE%\Music\Leonida Player\
-  Vice Nights\
+~/Music/Leonida Player/
+  Vice Nights/
     song.mp3      required, 64 MB maximum
     cover.jpg     JPEG or PNG, 2048×2048 maximum, baseline JPEG
     info.json     {"title": "Vice Nights", "artist": "Lucia"}
@@ -135,7 +134,7 @@ Transfer behaviour:
 - Progress is shown for the current song and the whole batch. Transfers can be cancelled.
 - Deletions are **never automatic**; you select the songs and confirm the prompt.
 
-The FTP password is encrypted with Electron `safeStorage` when Windows supports it. If encryption is unavailable, the password is stored in the app's settings file as a clearly marked fallback. Passwords never leave the PC.
+The FTP password is encrypted with Electron `safeStorage` through the macOS Keychain. If encryption is unavailable, the password is stored in the app's settings file as a clearly marked fallback. Passwords never leave the Mac.
 
 ## Editing songs
 
@@ -146,7 +145,7 @@ Open any song in the library to:
 - Fetch, choose or generate a cover.
 - Preview the MP3 with seeking support.
 - Replace the audio file with another supported format.
-- Open the folder in Explorer.
+- Open the folder in Finder.
 - Upload the updated song to the PS5.
 - Delete the song from the local library (after confirmation).
 
@@ -178,17 +177,17 @@ The MP3 must be at most 64 MB. LPMP3A already lowers the bitrate during conversi
 
 ### The window is blank or the app does not start
 
-Open `%APPDATA%\LPMP3A\logs\lpmp3a.log` and check the last lines. The log rotates at 2 MB and never contains your FTP password. If the app is completely stuck, close it from Task Manager, rename the `%APPDATA%\LPMP3A` folder to keep a backup, and start again.
+Open `~/Library/Application Support/LPMP3A/logs/lpmp3a.log` and check the last lines. The log rotates at 2 MB and never contains your FTP password. If the app is completely stuck, close it from Activity Monitor, rename the `~/Library/Application Support/LPMP3A` folder to keep a backup, and start again.
 
-### SmartScreen warning
+### Gatekeeper warning
 
-Unsigned Windows apps trigger SmartScreen. Choose **More info → Run anyway** if you trust the release. Code signing is not currently configured.
+The build is unsigned, so the first launch can be blocked. Approve it in **System Settings → Privacy & Security** or remove the quarantine flag with `xattr`. Code signing and notarization are not configured yet.
 
 ## Development
 
 ### Prerequisites
 
-- Windows 10/11
+- macOS 13+ on Apple Silicon
 - Node.js 26 LTS or newer (Node 24+ works)
 - npm
 
@@ -201,7 +200,7 @@ npm run typecheck    # typecheck main, preload and renderer
 npm test             # run the Vitest unit tests
 npm run build        # production build into out/
 npm run icons        # regenerate build/icon.ico + PNG assets
-npm run dist:win     # build and package NSIS + portable Windows artifacts
+npm run dist:mac     # build and package the arm64 dmg + zip
 npm run release -- patch   # changelog + version bump, commit, tag and push
 ```
 
@@ -211,7 +210,7 @@ npm run release -- patch   # changelog + version bump, commit, tag and push
 node scripts/changelog.mjs preview 0.3.0
 ```
 
-The release workflow (`.github/workflows/release.yml`) runs on `v*` tags, builds on `windows-latest`, and publishes the NSIS installer and portable executable to GitHub Releases. It expects the repository's `GITHUB_TOKEN` to have release permission (the default workflow token does).
+The release workflow (`.github/workflows/release.yml`) runs on `v*` tags, builds on `macos-14` (arm64), and publishes the dmg, zip and `latest-mac.yml` to GitHub Releases. It expects the repository's `GITHUB_TOKEN` to have release permission (the default workflow token does).
 
 Hyphenated version tags such as `v1.1.0-beta.1` are published as GitHub pre-releases and are not marked as the latest stable release. See [CONTRIBUTING.md](CONTRIBUTING.md) to add a translation.
 
@@ -235,7 +234,7 @@ src/
   renderer/        React + Tailwind UI, themes and screens
   shared/          types, Leonida limits, sanitizers, comparison logic
 tests/             Vitest unit tests
-build/             generated Windows icons
+build/             generated app icons (PNG + ICO)
 resources/         runtime icons
 scripts/           icon generation and release helpers
 ```
@@ -246,12 +245,12 @@ Security model: the renderer has no Node access, context isolation is enabled, a
 
 | Data | Location |
 | --- | --- |
-| Settings (including encrypted FTP password) | `%APPDATA%\LPMP3A\settings.json` |
-| Library cache | `%APPDATA%\LPMP3A\library-cache.json` |
-| Download history | `%APPDATA%\LPMP3A\download-history.json` |
-| Audio engine | `%APPDATA%\LPMP3A\engine\` |
-| Logs | `%APPDATA%\LPMP3A\logs\lpmp3a.log` |
-| Your music | the library folder, by default `%USERPROFILE%\Music\Leonida Player` |
+| Settings (including encrypted FTP password) | `~/Library/Application Support/LPMP3A/settings.json` |
+| Library cache | `~/Library/Application Support/LPMP3A/library-cache.json` |
+| Download history | `~/Library/Application Support/LPMP3A/download-history.json` |
+| Audio engine | `~/Library/Application Support/LPMP3A/engine/` |
+| Logs | `~/Library/Application Support/LPMP3A/logs/lpmp3a.log` |
+| Your music | the library folder, by default `~/Music/Leonida Player` |
 
 The library folder is the source of truth. Deleting the cache or settings never deletes your music.
 

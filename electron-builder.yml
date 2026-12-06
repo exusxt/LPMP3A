@@ -22,6 +22,19 @@ win:
         - x64
   icon: build/icon.ico
   executableName: LPMP3A
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+  icon: build/icon.png
+  category: public.app-category.music
+  identity: null
+  hardenedRuntime: false
+  artifactName: LPMP3A-${version}-${arch}.${ext}
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

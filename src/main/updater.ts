@@ -13,6 +13,9 @@ import { log } from './logger'
 const RELEASES_URL = 'https://github.com/exusxt/LPMP3A/releases/latest'
 
 function isPortable(): boolean {
+  // Unsigned macOS builds cannot be replaced in place by Squirrel, so they are
+  // pointed at the release page like portable Windows builds.
+  if (process.platform === 'darwin') return true
   return Boolean(
     process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR
   )

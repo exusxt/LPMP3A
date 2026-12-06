@@ -382,8 +382,14 @@ export function SettingsScreen({
             <Row label={t('Version')} value={info?.version ?? '0.1.0'} />
             <Row label={t('Platform')} value={info ? `${info.platform}${info.portable ? ` · ${t('portable')}` : ''}` : 'win32'} />
             <Row label={t('Installed build')} value={info ? (info.isPackaged ? t('Yes') : t('Development')) : t('Development')} />
-            <Row label={t('Settings file')} value="%APPDATA%\\LPMP3A\\settings.json" />
-            <Row label={t('Log file')} value="%APPDATA%\\LPMP3A\\logs\\lpmp3a.log" />
+            <Row
+              label={t('Settings file')}
+              value={info ? `${info.userDataDir}${info.platform === 'win32' ? '\\' : '/'}settings.json` : '%APPDATA%\\LPMP3A\\settings.json'}
+            />
+            <Row
+              label={t('Log file')}
+              value={info?.logsDir ?? '%APPDATA%\\LPMP3A\\logs\\lpmp3a.log'}
+            />
           </dl>
 
           <div className="mt-4 flex items-start gap-2 rounded-xl border border-lp-border bg-lp-panel2/40 p-3 text-[11px] text-lp-muted">

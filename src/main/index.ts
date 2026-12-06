@@ -41,6 +41,21 @@ function broadcast(channel: string, payload: unknown): void {
   }
 }
 
+function installMenu(): void {
+  // macOS needs an application menu for Cmd+Q, copy/paste and window shortcuts.
+  if (process.platform !== 'darwin') {
+    Menu.setApplicationMenu(null)
+    return
+  }
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate([
+      { role: 'appMenu' },
+      { role: 'editMenu' },
+      { role: 'windowMenu' }
+    ])
+  )
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1320,
@@ -119,6 +134,7 @@ function registerWindowIpc(): void {
     libraryDir: settings.get().libraryDir,
     logsDir: log.dir(),
     engineDir: join(app.getPath('userData'), 'engine'),
+    userDataDir: app.getPath('userData'),
     isPackaged: app.isPackaged,
     portable: Boolean(process.env.PORTABLE_EXECUTABLE_FILE || process.env.PORTABLE_EXECUTABLE_DIR)
   }))
@@ -276,7 +292,7 @@ if (!singleInstance) {
 
   void app.whenReady().then(async () => {
     app.setAppUserModelId('com.exusxt.lpmp3a')
-    Menu.setApplicationMenu(null)
+    installMenu()
     ensureEngineDirs()
     settings = new SettingsService()
     engine = new EngineService()
