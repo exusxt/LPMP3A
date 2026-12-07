@@ -12,7 +12,7 @@ concurrency:
 jobs:
   package:
     name: Build unsigned dmg and zip
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout (SHA-256 repo)
         shell: bash
