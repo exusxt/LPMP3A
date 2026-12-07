@@ -14,7 +14,7 @@ concurrency:
 jobs:
   build:
     name: Typecheck, test and build
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - name: Checkout (SHA-256 repo)
         shell: bash
